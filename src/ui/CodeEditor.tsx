@@ -1,6 +1,8 @@
 import { python } from "@codemirror/lang-python";
+import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { EditorState, StateEffect, StateField, type Range } from "@codemirror/state";
 import { Decoration, EditorView, type DecorationSet } from "@codemirror/view";
+import { tags } from "@lezer/highlight";
 import { basicSetup } from "codemirror";
 import { useEffect, useRef } from "react";
 
@@ -48,6 +50,14 @@ const theme = EditorView.theme(
   { dark: true },
 );
 
+const colors = HighlightStyle.define([
+  { tag: [tags.keyword, tags.controlKeyword, tags.operatorKeyword], color: "#d59cf0" },
+  { tag: [tags.number, tags.bool], color: "#f0b060" },
+  { tag: tags.comment, color: "#8a8a8a", fontStyle: "italic" },
+  { tag: tags.string, color: "#9fcf70" },
+  { tag: tags.function(tags.variableName), color: "#6cb4f0" },
+]);
+
 export default function CodeEditor({ value, onChange, runningLine, errorLine }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView>(null);
@@ -66,6 +76,7 @@ export default function CodeEditor({ value, onChange, runningLine, errorLine }: 
           basicSetup,
           python(),
           theme,
+          syntaxHighlighting(colors),
           marks,
           EditorState.tabSize.of(4),
           EditorView.updateListener.of((update) => {
