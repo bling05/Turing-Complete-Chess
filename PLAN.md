@@ -27,39 +27,42 @@ The site will say this, in plain words:
 ### The board
 
 - An infinite board, stored as a list of occupied squares, never as a grid.
-- The board is built from repeating tiles called **cells**. Because the tiles repeat, the whole infinite board exists from the start as a formula: given any square, the code can say what piece sits there. A separate list records the squares that have changed since the start. Nothing ever has to be "grown."
+- There is no fixed structure. The whole game uses about a dozen pieces: the Black king, a White king parked far away, six White rooks around the Black king, and one White knight per extra variable.
 
 ### Where the numbers live
 
-- **The Black king holds two variables:** its cell column is one, its cell row is the other. Its path across the board draws a picture of those two numbers.
-- **Every other variable lives on a marker lane:** a long strip of board with one White rook. The rook's distance along the lane is the value. Lanes sit far from the king's area and are walled in so the rooks can't affect anything else.
-- **Shadow copies:** the two king variables also have a copy on a marker lane. A counter machine can only read a number by counting it down to zero. The counting happens on the copy, so the king only moves when its numbers really change and its trail stays clean.
+- **The Black king holds two variables:** its column is one, its row is the other, at 2 squares per unit. Its path across the board draws a picture of those two numbers.
+- **Every other variable is a White knight on its own lane:** the lanes run down and away from the king's area, and the knight hops one knight move per +1 or −1. Knights only attack nearby squares, so they never affect the king.
+- **Shadow copies:** the two king variables also have a copy on a knight lane. A counter machine can only read a number by counting it down to zero. The counting happens on the copy, so the king only moves when its numbers really change and its trail stays clean.
 - The program picks which two variables the king holds with `plot(a, b)`. Without `plot`, the first two variables are used.
 
-### Gadgets
+### The rook prison
 
-A gadget is a small, pre-built arrangement of pieces that does one job. Each one comes with a short script of White moves and the Black replies those moves force.
+Six White rooks keep the king boxed in. Rooks attack whole rows and columns, so they can stay several squares away:
+
+- **Two rooks cover the row above and the row below the king.**
+- **Two rooks cover a column on each side,** leaving a two-square **pocket**. The king steps back and forth inside it, with exactly one legal move each turn, while White moves knights or rearranges rooks.
+- **Two spare rooks** are used for turning corners.
 
 | Gadget | Job |
 |---|---|
-| Waiting room | King steps back and forth between two squares while White works elsewhere |
-| Door | One White move opens a way out of the waiting room and closes the way back, so the king still has only one move |
-| Corridor | King walks from one cell to the next, one square per turn, with no way to turn back |
-| Cell | A waiting room with four doors (left, right, up, down) joined to its neighbors by corridors |
-| Edge cell | A cell on the zero line, missing the door that would cross it. This is how "is it zero?" becomes a place on the board |
-| Marker lane | A rook moving one square for +1 or −1, plus an end wall at zero |
-| Mating net | The final position: White delivers checkmate wherever the king stands |
-
-The cell design is the key simplification. Since White's moves come from a script, every cell is the same 4-way junction. The program's logic lives in the script, not in the shape of the board. Cells stay small (around 10×10 squares) and the board is one repeating pattern.
+| Pocket | King steps back and forth between two squares while White works elsewhere |
+| Walk | One rook slides ahead to open the way, and a "chaser" rook follows one column behind so the king can't turn back |
+| Turn | Spare rooks block one side and open the other so the king walks up or down instead |
+| Tidy | Rooks slide back to their rest positions around the new pocket |
+| Knight lane | A knight hops one step per +1 or −1 |
+| Checkmate | One rook slides onto the king's row; the king is in check with nowhere to go |
 
 ### One program step on the board
 
-- **King variable +1:** White opens the right-hand door; the king walks the corridor into the next cell's waiting room; White closes the door behind it. About 20 to 40 moves.
-- **Marker variable +1:** White moves the rook one square; the king takes one step in its waiting room. 2 moves.
-- **"Is it zero?":** for a king variable, edge cells make it physical. For a marker, the rook reaching the end wall decides which door White opens.
-- **Halt:** White builds the mating net around the king's current cell, and checkmate ends the game.
+- **King variable +1 or −1:** the king walks 2 squares into the next pocket, then the rooks tidy up. About 15 to 25 moves.
+- **Knight variable +1 or −1:** White hops the knight; the king takes one step in its pocket. 2 moves.
+- **"Is it zero?" and jumps:** no moves; the script already knows the answer.
+- **Halt:** checkmate, in one move.
 
-After every step, the board returns to a **canonical state**: king in a waiting room, doors closed, rooks at their values. This means the board at any step can be rebuilt from just the variables' values, which makes the timeline scrubber instant.
+Every step is checked: tests replay whole programs and confirm that before each Black move, Black had exactly one legal move and it was the expected one.
+
+This replaced an earlier idea of a repeating pattern of corridors and doors. Because White's moves come from a script anyway, the board doesn't need any fixed structure, and a handful of moving pieces is simpler and easier to check.
 
 ### Chess rules used
 
@@ -95,7 +98,7 @@ The program ending is the checkmate, so there is no `halt` to write.
 
 ### Added later
 
-- **Negative numbers** (needed for the circle): the king walks left of and below the center lines, and those cells are mirrored.
+- **Negative numbers** (needed for the circle): the king walks left of and below its starting square, and knight lanes get a second direction for values below zero.
 - **`*` between two variables** (needed for square-root search).
 
 ### Raw mode
@@ -154,7 +157,7 @@ When the program ends: the king flashes red, the screen shakes briefly, and conf
 
 - **Variables panel:** each variable as a large number that ticks as it changes, with a small sparkline of its history. The two plotted variables are marked.
 - **Lane gauges:** each marker lane drawn as a slider bar in the panel, mirroring the rook on the board, so the side-lane numbers are visible without panning away.
-- **Axis labels on the board:** the board edges near the plot are labeled with the plotted variable names (for example "step" across and "n" up), with tick marks in cell units.
+- **Axis labels on the board:** the board edges near the plot are labeled with the plotted variable names (for example "step" across and "n" up), with tick marks every unit.
 - **Crosshair:** faint lines from the king to both axes, with the current values where they meet.
 
 ### Toggleable overlays
@@ -164,13 +167,13 @@ A "Layers" menu with switches, all off by default except the trail:
 | Layer | Shows |
 |---|---|
 | Trail | the king's fading path; color by age or by which line of code was running |
-| Cell grid | outlines of every cell, so the board reads as a graph |
-| Gadgets | each gadget tinted by type: waiting rooms, doors, corridors, lanes, mating net, with a small legend |
+| Unit grid | grid lines every unit (2 squares), so the board reads as a graph |
+| Gadgets | each prison rook tinted by its current job (row cover, side cover, chaser, spare), with a small legend |
 | Attacked squares | a heat map of every square the Black king can't step on. This shows why it's forced |
 | Legal move | Black's one legal square glowing green, and White's last move as an arrow |
 | Why forced | hover or tap any square next to the king to see which White piece covers it |
 | Program step | a label over the king with the running line of code ("n = n // 2") |
-| Visit heat map | cells shaded by how often the king passed through |
+| Visit heat map | units shaded by how often the king passed through |
 
 ### Other touches
 
@@ -210,10 +213,7 @@ TypeScript, Vite and React, kept idiomatic and simple. This is the most common s
 src/
   lang/       parser, compiler to raw instructions, plain interpreter
   chess/      sparse board, move generator, check and mate
-  gadgets/    gadget layouts and their move scripts
-  compiler/   program + gadgets -> board formula and move scripts
-  sim/        playback, timeline, runs in a Web Worker
-  verify/     "exactly one legal move" and other checks
+  sim/        the rook prison gadgets, and playing a program as chess moves
   ui/         board view, editor, panels, timeline
   pages/      Home, Examples, Playground, About
   examples/   example programs
@@ -234,9 +234,8 @@ Piece images: the cburnett set (see "Other touches" in section 4).
 ## 7. How correctness is checked
 
 - **The interpreter is ground truth.** It runs programs directly with no chess involved.
-- **Gadget tests:** every gadget's script is checked in every position it can appear (middle of the board, edges, corners, next to every kind of neighbor). Each turn, White's move must be legal and Black must have exactly one legal move, the one the script expects.
-- **No leaks:** every rook, bishop and queen line must hit a blocker inside its own area. On an infinite board that is what stops gadgets from interfering with each other.
-- **End-to-end tests:** generate random programs and small inputs, play them out move by move on the real board, and check the result matches the interpreter.
+- **Gadget tests:** every gadget is played in combination with the others. Each turn, White's move must be legal and Black must have exactly one legal move, the one the script expects.
+- **End-to-end tests:** every example (including all 131,000 moves of the golden ratio) and a set of small programs are played move by move with these checks on, and the king's final square must match the interpreter's answer.
 - **Live badge:** while you watch, the app recounts Black's legal moves on the actual position.
 
 ## 8. Milestones
@@ -248,8 +247,8 @@ Each milestone ends with something that works.
 | 0 | Setup | Vite app deploys to GitHub Pages, tests run in CI |
 | 1 | Language | parser, compiler to raw instructions and interpreter run every v1 example with correct results |
 | 2 | Chess core | sparse board, legal moves, check and mate pass rule tests |
-| 3 | Board view and gadget editor | pan and zoom work with mouse and touch; a dev page lets you place pieces and see Black's legal moves and line leaks live |
-| 4 | Gadgets | every gadget in section 2 passes its tests (the hardest milestone) |
+| 3 | Board view and gadget editor | pan and zoom work with mouse and touch; a dev page lets you place pieces and see Black's legal moves live |
+| 4 | Gadgets | every gadget in section 2 passes its tests (done) |
 | 5 | Compile and play | "addition" plays end to end; random-program tests pass |
 | 6 | Playground | editor, errors, controls, timeline, variables panel with lane gauges, raw toggle, share links; works on a phone |
 | 7 | Home | front page hero, trail, checkmate moment, Layers menu with all overlays, footer |
@@ -263,7 +262,7 @@ Milestones 1 to 3 don't depend on each other much and can move quickly. Mileston
 
 | Risk | Plan |
 |---|---|
-| Forced gadgets are hard to design. The tricky part is stopping the king from stepping backward and opening a door without giving it two choices. | Gadget editor with live feedback. Use White's freedom: checks and pieces that follow the king. If stuck, a small brute-force search over piece placements in a tiny area. |
+| Forced gadgets are hard to design. | Solved with the rook prison; every move of every example is checked by tests. |
 | Runs take millions of moves. The golden ratio example likely needs over a million. | Playback runs at the program-step level and only works out individual moves near what you're watching. The canonical state makes jumping around instant. |
 | Drawing a board hundreds of thousands of squares across | Draw only what's on screen; switch to dots and a trail when zoomed out. |
 | The circle and π add negative numbers and division | Left until last; v1 launches without them if needed. |
