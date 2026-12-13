@@ -169,6 +169,16 @@ footer {
   margin: 0 0 0.5rem;
 }
 
+.prose {
+  max-width: 42rem;
+  line-height: 1.6;
+}
+
+.prose h2 {
+  margin-top: 2rem;
+  font-size: 1.2rem;
+}
+
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));

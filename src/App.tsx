@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import About from "./pages/About";
 import Examples from "./pages/Examples";
 import Home from "./pages/Home";
 import Lab from "./pages/Lab";
@@ -8,6 +9,7 @@ const PAGES: Record<string, () => React.ReactElement> = {
   "": Home,
   examples: Examples,
   playground: Playground,
+  about: About,
   lab: Lab,
 };
 
@@ -38,6 +40,9 @@ export default function App() {
           </a>
           <a href="#/playground" className={route === "playground" ? "active" : ""}>
             Playground
+          </a>
+          <a href="#/about" className={route === "about" ? "active" : ""}>
+            About
           </a>
         </nav>
       </header>

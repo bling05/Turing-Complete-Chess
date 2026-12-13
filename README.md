@@ -1,0 +1,32 @@
+# Turing Complete Chess
+
+Write a small program and watch a chess king run it on an infinite board, using only legal moves.
+
+**Live site:** https://bling05.github.io/Turing-Complete-Chess/
+
+White's moves are scripted by the program, and every Black move is forced. When the program finishes, Black is checkmated.
+
+## Features
+
+- Python-style code editor with whole-number variables
+- Examples: addition, doubling, divisibility, the golden ratio and GCD
+- Playback from 1 to 65,536 moves per second
+- Shareable links for your own programs
+- Works on phones
+
+## Running locally
+
+```
+npm install
+npm run dev
+```
+
+`npm test` runs the tests, which check that every Black move is the only legal move.
+
+## Credits
+
+Chess pieces by Cburnett (BSD license, see `public/pieces/LICENSE.md`). Board colors follow lichess.
+
+## License
+
+MIT
