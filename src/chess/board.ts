@@ -38,15 +38,15 @@ export class Board {
     return captured;
   }
 
-  // Squares changed from the base pattern that now hold a piece of this color.
-  changedPieces(color: Color): Square[] {
-    const squares: Square[] = [];
+  // Pieces placed directly, on top of the base pattern.
+  placed(color?: Color): (Square & { piece: Piece })[] {
+    const result: (Square & { piece: Piece })[] = [];
     for (const [k, piece] of this.changes) {
-      if (piece?.color !== color) continue;
+      if (!piece || (color && piece.color !== color)) continue;
       const [x, y] = k.split(",").map(Number);
-      squares.push({ x, y });
+      result.push({ x, y, piece });
     }
-    return squares;
+    return result;
   }
 
   clone(): Board {

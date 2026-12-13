@@ -1,11 +1,14 @@
 :root {
   --bg: #161512;
   --surface: #262421;
+  --surface-2: #302e2c;
+  --border: #404040;
   --text: #bababa;
+  --bright: #e8e6e3;
   --muted: #8b8b8b;
   --accent: #3692e7;
-  --light-square: #f0d9b5;
-  --dark-square: #b58863;
+  --good: #629924;
+  --bad: #e03c3c;
 
   color-scheme: dark;
   font-family: "Noto Sans", system-ui, sans-serif;
@@ -20,26 +23,61 @@
 body {
   margin: 0;
   min-height: 100vh;
+}
+
+#root {
+  min-height: 100vh;
   display: flex;
   flex-direction: column;
 }
 
-#root {
-  flex: 1;
+header {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.6rem 1rem;
+  background: var(--surface);
+}
+
+header a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.brand {
+  color: var(--bright);
+  font-size: 1.1rem;
+}
+
+nav {
+  display: flex;
+  gap: 1rem;
+}
+
+nav a.active,
+nav a:hover {
+  color: var(--bright);
 }
 
 main {
   flex: 1;
-  padding: 2rem 1rem;
-  max-width: 60rem;
   width: 100%;
+  max-width: 60rem;
   margin: 0 auto;
+  padding: 1.5rem 1rem;
 }
 
-h1 {
-  color: #fff;
+main.wide {
+  max-width: none;
+  padding: 0;
+  display: flex;
+}
+
+h1,
+h2 {
+  color: var(--bright);
   font-weight: 400;
 }
 
@@ -51,9 +89,172 @@ a {
   color: var(--muted);
 }
 
+.good {
+  color: var(--good);
+}
+
+.warn {
+  color: var(--bad);
+}
+
+button,
+.button {
+  display: inline-block;
+  padding: 0.55rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--bright);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+button:hover,
+.button:hover {
+  background: #3a3836;
+}
+
+button.active {
+  border-color: var(--accent);
+  background: #24476b;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+}
+
+textarea,
+pre {
+  width: 100%;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--bright);
+  font: 0.9rem/1.5 ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+
+pre {
+  overflow-x: auto;
+}
+
+table {
+  border-collapse: collapse;
+}
+
+td {
+  padding: 0.2rem 1.5rem 0.2rem 0;
+  font-family: ui-monospace, Consolas, monospace;
+}
+
 footer {
-  padding: 1rem;
+  padding: 0.75rem;
   text-align: center;
   font-size: 0.75rem;
   color: var(--muted);
+}
+
+.hero {
+  padding: 3rem 0;
+}
+
+.hero h1 {
+  font-size: 2.4rem;
+  margin: 0 0 0.5rem;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 1rem;
+}
+
+.card {
+  padding: 1rem;
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.card h2 {
+  margin-top: 0;
+  font-size: 1.2rem;
+}
+
+.board {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+
+.lab {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  min-height: calc(100vh - 6rem);
+}
+
+.lab-board {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.panel {
+  width: 20rem;
+  padding: 1rem;
+  background: var(--surface);
+  overflow-y: auto;
+}
+
+.panel h2 {
+  margin-top: 0;
+}
+
+.palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.palette button {
+  padding: 0.25rem 0.5rem;
+}
+
+.palette img {
+  width: 2rem;
+  height: 2rem;
+  display: block;
+}
+
+.status p {
+  margin: 0.4rem 0;
+}
+
+@media (max-width: 700px) {
+  .lab {
+    flex-direction: column;
+  }
+
+  .lab-board {
+    height: 60vh;
+    flex: none;
+  }
+
+  .panel {
+    width: 100%;
+  }
+
+  .hero h1 {
+    font-size: 1.8rem;
+  }
 }

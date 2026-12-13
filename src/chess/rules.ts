@@ -15,7 +15,7 @@ const STEPS: Partial<Record<Kind, number[][]>> = { k: QUEEN_DIRS, n: KNIGHT_JUMP
 const opponent = (color: Color): Color => (color === "w" ? "b" : "w");
 const forward = (color: Color) => (color === "w" ? 1 : -1);
 
-export function isAttacked(board: Board, x: number, y: number, by: Color): boolean {
+export function isAttacked(board: Board, x: number, y: number, by: Color, reach = RAY_LIMIT): boolean {
   for (const [dx, dy] of KNIGHT_JUMPS) {
     const p = board.get(x + dx, y + dy);
     if (p?.color === by && p.kind === "n") return true;
@@ -30,7 +30,7 @@ export function isAttacked(board: Board, x: number, y: number, by: Color): boole
   }
   for (const [dirs, kinds] of [[ROOK_DIRS, ["r", "q"]], [BISHOP_DIRS, ["b", "q"]]] as const) {
     for (const [dx, dy] of dirs) {
-      for (let i = 1; i <= RAY_LIMIT; i++) {
+      for (let i = 1; i <= reach; i++) {
         const p = board.get(x + dx * i, y + dy * i);
         if (!p) continue;
         if (p.color === by && (kinds as readonly string[]).includes(p.kind)) return true;
@@ -93,11 +93,12 @@ export function isLegal(board: Board, move: Move): boolean {
 // Every legal move for a side. Only works for a side whose pieces are all
 // placed directly (not part of the repeating pattern), which is how Black is set up.
 export function legalMoves(board: Board, color: Color): Move[] {
-  return board.changedPieces(color).flatMap((from) =>
-    pieceMoves(board, from)
+  return board.placed(color).flatMap(({ x, y }) => {
+    const from = { x, y };
+    return pieceMoves(board, from)
       .map((to) => ({ from, to }))
-      .filter((move) => leavesKingSafe(board, move)),
-  );
+      .filter((move) => leavesKingSafe(board, move));
+  });
 }
 
 export function status(board: Board, toMove: Color): "checkmate" | "stalemate" | "playing" {
