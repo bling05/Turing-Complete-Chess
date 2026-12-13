@@ -3,13 +3,17 @@ import type { Board, Square } from "../chess/board";
 import { pieceImage, piecesReady } from "./pieces";
 
 export type Highlight = Square & { color: string; shape: "fill" | "dot" | "ring" };
-export type Line = { from: Square; to: Square; color: string };
+export type Trail = { xs: number[]; ys: number[]; count: number };
+export type Bounds = { minX: number; maxX: number; minY: number; maxY: number };
 
 type Props = {
   board: Board;
   version: number;
   highlights?: Highlight[];
-  lines?: Line[];
+  trail?: Trail;
+  follow?: Square;
+  fit?: Bounds & { key: number };
+  flashUntil?: number;
   center?: Square;
   scale?: number;
   onSquareClick?: (square: Square) => void;
@@ -18,19 +22,34 @@ type Props = {
 const LIGHT = "#f0d9b5";
 const DARK = "#b58863";
 const BACKGROUND = "#161512";
-const MIN_SCALE = 0.02;
+const TRAIL = "54, 146, 231";
+const MIN_SCALE = 0.002;
 const MAX_SCALE = 160;
 const MAX_DRAWN_SQUARES = 250_000;
 const CLICK_SLOP = 6;
+const FOLLOW_PAUSE_MS = 3000;
 
 export default function BoardView(props: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const propsRef = useRef(props);
-  const camera = useRef({ x: props.center?.x ?? 0, y: props.center?.y ?? 0, scale: props.scale ?? 48 });
+  const camera = useRef({ x: props.center?.x ?? 0.5, y: props.center?.y ?? 0.5, scale: props.scale ?? 48 });
   const redraw = useRef(() => {});
+  const fitKey = useRef<number>(undefined);
+  const lastTouched = useRef(-Infinity);
 
   useEffect(() => {
     propsRef.current = props;
+    const canvas = canvasRef.current;
+    if (props.fit && props.fit.key !== fitKey.current && canvas) {
+      fitKey.current = props.fit.key;
+      const { width, height } = canvas.getBoundingClientRect();
+      const { minX, maxX, minY, maxY } = props.fit;
+      camera.current.x = (minX + maxX + 1) / 2;
+      camera.current.y = (minY + maxY + 1) / 2;
+      const scale = Math.min((width - 64) / (maxX - minX + 1), (height - 96) / (maxY - minY + 1));
+      camera.current.scale = Math.min(Math.max(scale, MIN_SCALE), 48);
+      lastTouched.current = performance.now();
+    }
     redraw.current();
   });
 
@@ -41,7 +60,7 @@ export default function BoardView(props: Props) {
 
     function draw() {
       frame = 0;
-      const { board, highlights = [], lines = [] } = propsRef.current;
+      const { board, highlights = [], trail, follow, flashUntil = 0 } = propsRef.current;
       const { width, height } = canvas.getBoundingClientRect();
       const ratio = window.devicePixelRatio || 1;
       if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
@@ -50,7 +69,19 @@ export default function BoardView(props: Props) {
       }
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
 
-      const { x: cx, y: cy, scale: s } = camera.current;
+      const cam = camera.current;
+      if (follow && performance.now() - lastTouched.current > FOLLOW_PAUSE_MS) {
+        const dx = follow.x + 0.5 - cam.x;
+        const dy = follow.y + 0.5 - cam.y;
+        const margin = Math.min(width, height) / cam.scale / 4;
+        if (Math.abs(dx) > margin || Math.abs(dy) > margin) {
+          cam.x += dx * 0.15;
+          cam.y += dy * 0.15;
+          request();
+        }
+      }
+
+      const { x: cx, y: cy, scale: s } = cam;
       const screenX = (x: number) => (x - cx) * s + width / 2;
       const screenY = (y: number) => height / 2 - (y + 1 - cy) * s;
       const minX = Math.floor(cx - width / 2 / s);
@@ -90,37 +121,79 @@ export default function BoardView(props: Props) {
         }
       }
 
+      if (trail && trail.count > 1) {
+        const buckets = 6;
+        const size = Math.ceil(trail.count / buckets);
+        ctx.lineWidth = Math.min(Math.max(s * 0.12, 1.5), 4);
+        ctx.lineJoin = "round";
+        ctx.lineCap = "round";
+        for (let b = 0; b < buckets; b++) {
+          const start = b * size;
+          const end = Math.min(trail.count - 1, (b + 1) * size);
+          if (start >= end) continue;
+          ctx.strokeStyle = `rgba(${TRAIL}, ${0.2 + (0.7 * (b + 1)) / buckets})`;
+          ctx.beginPath();
+          let lastX = screenX(trail.xs[start] + 0.5);
+          let lastY = screenY(trail.ys[start] - 0.5);
+          ctx.moveTo(lastX, lastY);
+          for (let i = start + 1; i <= end; i++) {
+            const px = screenX(trail.xs[i] + 0.5);
+            const py = screenY(trail.ys[i] - 0.5);
+            if (i < end && Math.abs(px - lastX) < 0.75 && Math.abs(py - lastY) < 0.75) continue;
+            ctx.lineTo(px, py);
+            lastX = px;
+            lastY = py;
+          }
+          ctx.stroke();
+        }
+      }
+
       if ((maxX - minX + 1) * (maxY - minY + 1) <= MAX_DRAWN_SQUARES) {
         for (let x = minX; x <= maxX; x++) {
           for (let y = minY; y <= maxY; y++) {
             const piece = board.get(x, y);
-            if (!piece) continue;
-            const image = s >= 12 ? pieceImage(piece) : undefined;
-            if (image) {
-              ctx.drawImage(image, screenX(x), screenY(y), s, s);
-            } else {
-              ctx.fillStyle = piece.color === "w" ? "#e8e6e3" : "#e03c3c";
-              const size = Math.max(s * 0.6, 1.5);
-              ctx.fillRect(screenX(x) + (s - size) / 2, screenY(y) + (s - size) / 2, size, size);
-            }
+            if (piece) drawPiece(x, y, piece.color, pieceImage(piece));
           }
+        }
+      } else {
+        for (const { x, y, piece } of board.pieces()) {
+          if (x >= minX && x <= maxX && y >= minY && y <= maxY) drawPiece(x, y, piece.color, undefined);
         }
       }
 
-      ctx.lineCap = "round";
-      for (const line of lines) {
-        ctx.strokeStyle = line.color;
-        ctx.lineWidth = Math.max(s * 0.12, 2);
+      function drawPiece(x: number, y: number, color: string, image: HTMLImageElement | undefined) {
+        if (image && s >= 12) {
+          ctx.drawImage(image, screenX(x), screenY(y), s, s);
+        } else {
+          ctx.fillStyle = color === "w" ? "#e8e6e3" : "#e03c3c";
+          const size = Math.max(s * 0.6, 2);
+          ctx.fillRect(screenX(x) + (s - size) / 2, screenY(y) + (s - size) / 2, size, size);
+        }
+      }
+
+      const king = board.kings.b;
+      if (king && s < 12) {
+        ctx.fillStyle = "#e03c3c";
         ctx.beginPath();
-        ctx.moveTo(screenX(line.from.x) + s / 2, screenY(line.from.y) + s / 2);
-        ctx.lineTo(screenX(line.to.x) + s / 2, screenY(line.to.y) + s / 2);
-        ctx.stroke();
+        ctx.arc(screenX(king.x + 0.5), screenY(king.y - 0.5), 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (king && performance.now() < flashUntil) {
+        if (Math.floor(performance.now() / 200) % 2 === 0) {
+          const size = Math.max(s, 12);
+          ctx.fillStyle = "rgba(224, 30, 30, 0.75)";
+          ctx.fillRect(screenX(king.x + 0.5) - size / 2, screenY(king.y - 0.5) - size / 2, size, size);
+          const image = pieceImage({ color: "b", kind: "k" });
+          if (image) ctx.drawImage(image, screenX(king.x + 0.5) - size / 2, screenY(king.y - 0.5) - size / 2, size, size);
+        }
+        request();
       }
     }
 
-    const request = () => {
+    function request() {
       if (!frame) frame = requestAnimationFrame(draw);
-    };
+    }
     redraw.current = request;
 
     const toBoard = (px: number, py: number) => {
@@ -150,9 +223,9 @@ export default function BoardView(props: Props) {
     const onMove = (e: PointerEvent) => {
       const last = pointers.get(e.pointerId);
       if (!last) return;
-      const points = [...pointers.values()];
+      lastTouched.current = performance.now();
       if (pointers.size === 2) {
-        const other = points.find((p) => p !== last)!;
+        const other = [...pointers.values()].find((p) => p !== last)!;
         const before = Math.hypot(last.x - other.x, last.y - other.y);
         const after = Math.hypot(e.clientX - other.x, e.clientY - other.y);
         if (before > 0) zoomAt((e.clientX + other.x) / 2, (e.clientY + other.y) / 2, after / before);
@@ -178,6 +251,7 @@ export default function BoardView(props: Props) {
 
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
+      lastTouched.current = performance.now();
       zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015));
     };
 

@@ -84,3 +84,21 @@ describe("programs on the board", () => {
     }
   });
 });
+
+describe("timeline", () => {
+  it("rebuilds the board at any move", async () => {
+    const { Timeline } = await import("./timeline");
+    const timeline = new Timeline(compile(examples.find((e) => e.id === "gcd")!.source));
+    while (!timeline.finished) timeline.extend(50);
+    const total = timeline.moves.length;
+    expect(timeline.trailX.length).toBe(total + 1);
+    for (const ply of [0, 1, 1023, 1024, 1025, 5000, total]) {
+      const board = timeline.boardAt(ply);
+      expect(board.kings.b).toEqual({ x: timeline.trailX[ply], y: timeline.trailY[ply] });
+    }
+    expect(status(timeline.boardAt(total), "b")).toBe("checkmate");
+    const last = timeline.run.moveCounts.length - 1;
+    expect(timeline.stepAt(total)).toBe(last);
+    expect(timeline.run.moveCounts[timeline.stepAt(0)]).toBeGreaterThan(0);
+  });
+});

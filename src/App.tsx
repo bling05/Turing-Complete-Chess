@@ -11,19 +11,19 @@ const PAGES: Record<string, () => React.ReactElement> = {
   lab: Lab,
 };
 
-function useRoute() {
-  const read = () => window.location.hash.replace(/^#\/?/, "").split("?")[0];
-  const [route, setRoute] = useState(read);
+function useHash() {
+  const [hash, setHash] = useState(window.location.hash);
   useEffect(() => {
-    const onChange = () => setRoute(read());
+    const onChange = () => setHash(window.location.hash);
     window.addEventListener("hashchange", onChange);
     return () => window.removeEventListener("hashchange", onChange);
   }, []);
-  return route;
+  return hash;
 }
 
 export default function App() {
-  const route = useRoute();
+  const hash = useHash();
+  const route = hash.replace(/^#\/?/, "").split("?")[0];
   const Page = PAGES[route] ?? Home;
 
   return (
@@ -41,8 +41,8 @@ export default function App() {
           </a>
         </nav>
       </header>
-      <main className={route === "lab" ? "wide" : ""}>
-        <Page />
+      <main className={route === "lab" ? "wide" : route === "playground" ? "full" : ""}>
+        <Page key={hash} />
       </main>
       <footer>
         made by <a href="https://github.com/bling05">Branton Ling</a>

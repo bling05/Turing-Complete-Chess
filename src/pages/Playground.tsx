@@ -1,57 +1,109 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { examples } from "../examples";
 import { compile } from "../lang/compile";
 import { LangError } from "../lang/lexer";
-import { run } from "../lang/machine";
+import type { Program } from "../lang/machine";
+import CodeEditor from "../ui/CodeEditor";
+import Viewer from "../ui/Viewer";
 
-function startingSource() {
-  const id = new URLSearchParams(window.location.hash.split("?")[1]).get("example");
-  return (examples.find((e) => e.id === id) ?? examples[0]).source;
+function encode(source: string): string {
+  const bytes = new TextEncoder().encode(source);
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-type Result = { vars: [string, number][]; steps: number; halted: boolean } | { error: string };
+function decode(text: string): string {
+  const binary = atob(text.replace(/-/g, "+").replace(/_/g, "/"));
+  return new TextDecoder().decode(Uint8Array.from(binary, (c) => c.charCodeAt(0)));
+}
+
+function startingSource(): string {
+  const params = new URLSearchParams(window.location.hash.split("?")[1]);
+  const code = params.get("code");
+  if (code) {
+    try {
+      return decode(code);
+    } catch {
+      // Fall through to an example if the link is damaged.
+    }
+  }
+  return (examples.find((e) => e.id === params.get("example")) ?? examples[0]).source;
+}
+
+type Compiled = { program: Program } | { error: string; line: number };
+
+function tryCompile(source: string): Compiled {
+  try {
+    return { program: compile(source) };
+  } catch (error) {
+    if (!(error instanceof LangError)) throw error;
+    return { error: `Line ${error.line}: ${error.message}`, line: error.line };
+  }
+}
 
 export default function Playground() {
   const [source, setSource] = useState(startingSource);
-  const [result, setResult] = useState<Result>();
+  const [compiled, setCompiled] = useState(() => tryCompile(source));
+  const [runningLine, setRunningLine] = useState<number>();
+  const [showRaw, setShowRaw] = useState(false);
+  const [copied, setCopied] = useState(false);
 
-  function runProgram() {
-    try {
-      const program = compile(source);
-      const state = run(program);
-      setResult({ vars: program.vars.map((name) => [name, state.regs[name]]), steps: state.steps, halted: state.halted });
-    } catch (error) {
-      if (!(error instanceof LangError)) throw error;
-      setResult({ error: `line ${error.line}: ${error.message}` });
-    }
+  const onLine = useCallback((line: number | undefined) => setRunningLine(line), []);
+
+  function run() {
+    setCompiled(tryCompile(source));
+  }
+
+  function loadExample(id: string) {
+    const example = examples.find((e) => e.id === id);
+    if (!example) return;
+    setSource(example.source);
+    setCompiled(tryCompile(example.source));
+  }
+
+  async function share() {
+    const url = `${window.location.origin}${window.location.pathname}#/playground?code=${encode(source)}`;
+    await navigator.clipboard.writeText(url);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   }
 
   return (
-    <section>
-      <h1>Playground</h1>
-      <p className="muted">The board view is coming soon. For now, programs run on the plain interpreter.</p>
-      <textarea className="editor" value={source} onChange={(e) => setSource(e.target.value)} spellCheck={false} rows={14} />
-      <div className="row">
-        <button onClick={runProgram}>Run</button>
-      </div>
-      {result && "error" in result && <p className="warn">{result.error}</p>}
-      {result && "vars" in result && (
-        <div className="status">
-          <p>
-            {result.halted ? "Finished" : "Stopped (step limit)"} after {result.steps.toLocaleString()} steps.
-          </p>
-          <table>
-            <tbody>
-              {result.vars.map(([name, value]) => (
-                <tr key={name}>
-                  <td>{name}</td>
-                  <td>{value.toLocaleString()}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+    <div className="playground">
+      <div className="editor-pane">
+        <div className="row">
+          <button className="primary" onClick={run}>
+            Run
+          </button>
+          <select value="" onChange={(e) => loadExample(e.target.value)} aria-label="Load an example">
+            <option value="" disabled>
+              Load example…
+            </option>
+            {examples.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.title}
+              </option>
+            ))}
+          </select>
+          <button onClick={share}>{copied ? "Link copied" : "Share"}</button>
+          <label>
+            <input type="checkbox" checked={showRaw} onChange={(e) => setShowRaw(e.target.checked)} /> Raw instructions
+          </label>
         </div>
-      )}
-    </section>
+        <CodeEditor
+          value={source}
+          onChange={setSource}
+          runningLine={"program" in compiled ? runningLine : undefined}
+          errorLine={"error" in compiled ? compiled.line : undefined}
+        />
+        {"error" in compiled && <p className="warn">{compiled.error}</p>}
+        <p className="muted small">
+          Python-style code with whole numbers. <code>plot(a, b)</code> picks the two variables the king's position shows; the program ending is the
+          checkmate.
+        </p>
+      </div>
+      <div className="viewer-pane">
+        {"program" in compiled ? <Viewer program={compiled.program} showRaw={showRaw} onLine={onLine} /> : <div className="empty">Fix the error to run the program.</div>}
+      </div>
+    </div>
   );
 }

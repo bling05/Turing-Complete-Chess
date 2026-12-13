@@ -1,0 +1,92 @@
+import { python } from "@codemirror/lang-python";
+import { EditorState, StateEffect, StateField, type Range } from "@codemirror/state";
+import { Decoration, EditorView, type DecorationSet } from "@codemirror/view";
+import { basicSetup } from "codemirror";
+import { useEffect, useRef } from "react";
+
+type Props = {
+  value: string;
+  onChange: (value: string) => void;
+  runningLine?: number;
+  errorLine?: number;
+};
+
+const setMarks = StateEffect.define<{ running?: number; error?: number }>();
+
+const marks = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(value, tr) {
+    value = value.map(tr.changes);
+    for (const effect of tr.effects) {
+      if (!effect.is(setMarks)) continue;
+      const ranges: Range<Decoration>[] = [];
+      const add = (line: number | undefined, className: string) => {
+        if (line && line >= 1 && line <= tr.state.doc.lines) {
+          ranges.push(Decoration.line({ class: className }).range(tr.state.doc.line(line).from));
+        }
+      };
+      add(effect.value.error, "cm-error-line");
+      add(effect.value.running, "cm-running-line");
+      value = Decoration.set(ranges, true);
+    }
+    return value;
+  },
+  provide: (field) => EditorView.decorations.from(field),
+});
+
+const theme = EditorView.theme(
+  {
+    "&": { backgroundColor: "#262421", color: "#e8e6e3", fontSize: "0.95rem", height: "100%" },
+    ".cm-content": { caretColor: "#e8e6e3", fontFamily: "ui-monospace, 'Cascadia Code', Consolas, monospace" },
+    ".cm-gutters": { backgroundColor: "#262421", color: "#6b6b6b", border: "none" },
+    ".cm-activeLine, .cm-activeLineGutter": { backgroundColor: "transparent" },
+    ".cm-running-line": { backgroundColor: "rgba(54, 146, 231, 0.25)" },
+    ".cm-error-line": { backgroundColor: "rgba(224, 60, 60, 0.25)" },
+    "&.cm-focused .cm-selectionBackground, .cm-selectionBackground": { backgroundColor: "#3a4a5c" },
+    ".cm-cursor": { borderLeftColor: "#e8e6e3" },
+  },
+  { dark: true },
+);
+
+export default function CodeEditor({ value, onChange, runningLine, errorLine }: Props) {
+  const host = useRef<HTMLDivElement>(null);
+  const view = useRef<EditorView>(null);
+  const onChangeRef = useRef(onChange);
+
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  });
+
+  useEffect(() => {
+    view.current = new EditorView({
+      parent: host.current!,
+      state: EditorState.create({
+        doc: value,
+        extensions: [
+          basicSetup,
+          python(),
+          theme,
+          marks,
+          EditorState.tabSize.of(4),
+          EditorView.updateListener.of((update) => {
+            if (update.docChanged) onChangeRef.current(update.state.doc.toString());
+          }),
+        ],
+      }),
+    });
+    return () => view.current?.destroy();
+  }, []);
+
+  useEffect(() => {
+    const editor = view.current!;
+    if (editor.state.doc.toString() !== value) {
+      editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: value } });
+    }
+  }, [value]);
+
+  useEffect(() => {
+    view.current!.dispatch({ effects: setMarks.of({ running: runningLine, error: errorLine }) });
+  }, [runningLine, errorLine]);
+
+  return <div ref={host} className="code-editor" />;
+}
