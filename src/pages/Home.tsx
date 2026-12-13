@@ -48,7 +48,7 @@ export default function Home() {
           <Viewer program={addition} compact autoplay loop initialSpeed={16} scale={22} />
         </div>
         <p className="muted small">
-          Above: adding 5 and 3. The king first walks out to (5, 3) as the variables are set, then walks a diagonal as each unit moves from a to b, ending at (0, 8). Six White rooks keep
+          Above: adding 5 and 3. The king first walks out to (5, 3) as the variables are set, then walks a staircase as each unit moves from a to b, ending at (0, 8). Six White rooks keep
           it boxed in, so every step is forced.
         </p>
       </section>
