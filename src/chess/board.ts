@@ -3,22 +3,17 @@ export type Kind = "k" | "q" | "r" | "b" | "n" | "p";
 export type Piece = { color: Color; kind: Kind };
 export type Square = { x: number; y: number };
 export type Move = { from: Square; to: Square };
-
-// Pieces from the repeating pattern. They must be White and never be kings.
-export type BasePattern = (x: number, y: number) => Piece | undefined;
+export type Placed = Square & { piece: Piece };
 
 const key = (x: number, y: number) => `${x},${y}`;
 
+// A board with no edges. Only occupied squares are stored.
 export class Board {
-  private changes = new Map<string, Piece | null>();
+  private squares = new Map<string, Placed>();
   kings: Partial<Record<Color, Square>> = {};
 
-  constructor(private base: BasePattern = () => undefined) {}
-
   get(x: number, y: number): Piece | undefined {
-    const change = this.changes.get(key(x, y));
-    if (change === null) return undefined;
-    return change ?? this.base(x, y);
+    return this.squares.get(key(x, y))?.piece;
   }
 
   set(x: number, y: number, piece: Piece | undefined) {
@@ -26,7 +21,8 @@ export class Board {
     if (old?.kind === "k" && this.kings[old.color]?.x === x && this.kings[old.color]?.y === y) {
       delete this.kings[old.color];
     }
-    this.changes.set(key(x, y), piece ?? null);
+    if (piece) this.squares.set(key(x, y), { x, y, piece });
+    else this.squares.delete(key(x, y));
     if (piece?.kind === "k") this.kings[piece.color] = { x, y };
   }
 
@@ -38,20 +34,17 @@ export class Board {
     return captured;
   }
 
-  // Pieces placed directly, on top of the base pattern.
-  placed(color?: Color): (Square & { piece: Piece })[] {
-    const result: (Square & { piece: Piece })[] = [];
-    for (const [k, piece] of this.changes) {
-      if (!piece || (color && piece.color !== color)) continue;
-      const [x, y] = k.split(",").map(Number);
-      result.push({ x, y, piece });
+  pieces(color?: Color): Placed[] {
+    const result: Placed[] = [];
+    for (const placed of this.squares.values()) {
+      if (!color || placed.piece.color === color) result.push(placed);
     }
     return result;
   }
 
   clone(): Board {
-    const copy = new Board(this.base);
-    copy.changes = new Map(this.changes);
+    const copy = new Board();
+    copy.squares = new Map(this.squares);
     copy.kings = { ...this.kings };
     return copy;
   }

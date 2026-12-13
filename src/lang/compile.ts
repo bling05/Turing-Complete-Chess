@@ -46,8 +46,32 @@ function mentions(e: Expr, name: string): boolean {
   }
 }
 
+function plottedNames(statements: Stmt[]): string[] {
+  const order: string[] = [];
+  let plot: string[] | undefined;
+  const visit = (stmts: Stmt[]) => {
+    for (const stmt of stmts) {
+      if (stmt.kind === "plot") plot ??= stmt.names;
+      if ((stmt.kind === "assign" || stmt.kind === "for") && !order.includes(stmt.name)) order.push(stmt.name);
+      if (stmt.kind === "while" || stmt.kind === "for") visit(stmt.body);
+      if (stmt.kind === "if") {
+        visit(stmt.body);
+        visit(stmt.orelse);
+      }
+    }
+  };
+  visit(statements);
+  return plot ?? order.slice(0, 2);
+}
+
+// The plotted variables are the Black king's position. Each one also has a
+// shadow copy, and every read uses the copy, so the king only moves when the
+// value really changes.
+const shadow = (name: string) => `${name}'`;
+
 export function compile(source: string): Program {
   const statements = parse(source);
+  const plotted = new Set(plottedNames(statements));
   const code: Draft[] = [];
   const vars: string[] = [];
   const temps: string[] = [];
@@ -60,13 +84,21 @@ export function compile(source: string): Program {
   const mark = (l: Label) => {
     l.pos = code.length;
   };
-  const dec = (reg: string) => code.push({ op: "dec", reg, line });
-  const jz = (reg: string, target: Label) => code.push({ op: "jz", reg, target, line });
+  const readable = (reg: string) => (plotted.has(reg) ? shadow(reg) : reg);
+  const jz = (reg: string, target: Label) => code.push({ op: "jz", reg: readable(reg), target, line });
+
+  function dec(reg: string) {
+    code.push({ op: "dec", reg, line });
+    if (plotted.has(reg)) code.push({ op: "dec", reg: shadow(reg), line });
+  }
   const jmp = (target: Label) => code.push({ op: "jmp", target, line });
 
   function inc(reg: string, times = 1) {
     if (times > MAX_CONSTANT) throw new LangError(line, "numbers above 100,000 aren't supported");
-    for (let i = 0; i < times; i++) code.push({ op: "inc", reg, line });
+    for (let i = 0; i < times; i++) {
+      code.push({ op: "inc", reg, line });
+      if (plotted.has(reg)) code.push({ op: "inc", reg: shadow(reg), line });
+    }
     if (code.length > MAX_INSTRUCTIONS) throw new LangError(line, "the program is too big");
   }
 
@@ -117,8 +149,8 @@ export function compile(source: string): Program {
     if (c !== undefined) return inc(dst, c * k);
     if (e.kind === "var") {
       const t = alloc();
-      drain(e.name, [[dst, k], [t, 1]]);
-      drain(t, [[e.name, 1]]);
+      drain(readable(e.name), [[dst, k], [t, 1]]);
+      drain(t, [[readable(e.name), 1]]);
       return release(t);
     }
     if (e.kind === "arith" && e.op === "+") {
@@ -384,5 +416,6 @@ export function compile(source: string): Program {
   }
 
   const instrs: Instr[] = code.map((draft) => ("target" in draft ? { ...draft, target: draft.target.pos } : draft));
-  return { instrs, vars, temps, plot: plot?.names ?? vars.slice(0, 2) };
+  temps.push(...[...plotted].map(shadow));
+  return { instrs, vars, temps, plot: [...plotted] };
 }

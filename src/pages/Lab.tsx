@@ -1,14 +1,11 @@
 import { useMemo, useRef, useState } from "react";
 import { Board, type Color, type Kind, type Move, type Piece, type Square } from "../chess/board";
 import { inCheck, isAttacked, isLegal, legalMoves, status } from "../chess/rules";
-import BoardView, { type Highlight, type Line } from "../ui/BoardView";
+import BoardView, { type Highlight } from "../ui/BoardView";
 import { pieceUrl } from "../ui/pieces";
-import { findLeaks } from "../verify/leaks";
 
 type Tool = { place: Piece } | "erase" | "play";
 
-const LEAK_REACH = 64;
-const ATTACK_REACH = 64;
 const PALETTE: Piece[] = [
   ...(["k", "q", "r", "b", "n", "p"] as Kind[]).map((kind) => ({ color: "w" as Color, kind })),
   { color: "b", kind: "k" },
@@ -16,7 +13,7 @@ const PALETTE: Piece[] = [
 
 function toText(board: Board): string {
   return board
-    .placed()
+    .pieces()
     .map(({ x, y, piece }) => `${piece.color}${piece.kind.toUpperCase()} ${x} ${y}`)
     .join("\n");
 }
@@ -56,20 +53,19 @@ export default function Lab() {
       check: hasKings && inCheck(b, "b"),
       whiteInCheck: hasKings && inCheck(b, "w"),
       state: hasKings ? status(b, "b") : undefined,
-      leaks: findLeaks(b, LEAK_REACH),
     };
   }, [version]);
 
   const highlights = useMemo(() => {
     const b = board.current;
     const result: Highlight[] = [];
-    const placed = b.placed();
+    const placed = b.pieces();
     if (showAttacks && placed.length) {
       const xs = placed.map((p) => p.x);
       const ys = placed.map((p) => p.y);
       for (let x = Math.min(...xs) - 3; x <= Math.max(...xs) + 3; x++) {
         for (let y = Math.min(...ys) - 3; y <= Math.max(...ys) + 3; y++) {
-          if (isAttacked(b, x, y, "w", ATTACK_REACH)) result.push({ x, y, color: "rgba(224, 60, 60, 0.28)", shape: "fill" });
+          if (isAttacked(b, x, y, "w")) result.push({ x, y, color: "rgba(224, 60, 60, 0.28)", shape: "fill" });
         }
       }
     }
@@ -78,12 +74,6 @@ export default function Lab() {
     if (selected) result.push({ ...selected, color: "rgba(155, 199, 0, 0.6)", shape: "fill" });
     return result;
   }, [version, showAttacks, selected, info]);
-
-  const lines: Line[] = info.leaks.map((leak) => ({
-    from: leak.from,
-    to: { x: leak.from.x + leak.dx * LEAK_REACH, y: leak.from.y + leak.dy * LEAK_REACH },
-    color: "rgba(224, 60, 60, 0.8)",
-  }));
 
   function play(move: Move) {
     snapshot();
@@ -132,7 +122,7 @@ export default function Lab() {
   return (
     <div className="lab">
       <div className="lab-board">
-        <BoardView board={board.current} version={version} highlights={highlights} lines={lines} onSquareClick={onSquareClick} />
+        <BoardView board={board.current} version={version} highlights={highlights} onSquareClick={onSquareClick} />
       </div>
       <aside className="panel">
         <h2>Gadget lab</h2>
@@ -170,9 +160,6 @@ export default function Lab() {
               {info.whiteInCheck && <p className="warn">White is in check</p>}
             </>
           )}
-          <p className={info.leaks.length ? "warn" : "good"}>
-            {info.leaks.length ? `${info.leaks.length} open line${info.leaks.length === 1 ? "" : "s"} (red)` : "No open lines"}
-          </p>
           {tool === "play" && <p className="muted">{toMove === "w" ? "White" : "Black"} to move.</p>}
         </div>
 

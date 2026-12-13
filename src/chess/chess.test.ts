@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { Board, type Kind, type Piece } from "./board";
-import { inCheck, isLegal, legalMoves, RAY_LIMIT, status } from "./rules";
+import { Board, type Kind } from "./board";
+import { inCheck, isLegal, legalMoves, status } from "./rules";
 
 const blackTargets = (board: Board) =>
   legalMoves(board, "b")
@@ -66,23 +66,11 @@ describe("rules", () => {
 });
 
 describe("infinite board", () => {
-  const wall: Piece = { color: "w", kind: "p" };
-
-  it("reads pieces from a repeating pattern and records changes on top", () => {
-    const board = new Board((x, y) => (y === -1 && x % 2 === 0 ? wall : undefined));
-    expect(board.get(1_000_000, -1)).toEqual(wall);
-    expect(board.get(1_000_001, -1)).toBeUndefined();
-    board.set(1_000_000, -1, undefined);
-    expect(board.get(1_000_000, -1)).toBeUndefined();
-    expect(board.clone().get(2, -1)).toEqual(wall);
-  });
-
-  it("follows long lines far across the board", () => {
-    const board = new Board();
-    board.set(0, 0, { color: "b", kind: "k" });
-    board.set(RAY_LIMIT, 0, { color: "w", kind: "r" });
-    board.set(-50, -50, { color: "w", kind: "k" });
+  it("follows lines across huge distances", () => {
+    const board = place({ "0,0": "k", "100000,0": "R", "-50,-50": "K" });
     expect(inCheck(board, "b")).toBe(true);
+    board.set(70000, 0, { color: "w", kind: "n" });
+    expect(inCheck(board, "b")).toBe(false);
   });
 
   it("tracks kings as they move", () => {

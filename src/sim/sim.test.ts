@@ -1,0 +1,86 @@
+import { describe, expect, it } from "vitest";
+import { status } from "../chess/rules";
+import { examples } from "../examples";
+import { compile } from "../lang/compile";
+import { initialState, step } from "../lang/machine";
+import { Run } from "./run";
+import { laneSquare, Stage, UNIT, type Step } from "./stage";
+
+describe("stage", () => {
+  it.each<Step[]>([["right"], ["up"], ["right", "left"], ["up", "down"], ["right", "up", "left", "down"], ["up", "up", "right", "right", "down", "left"]])(
+    "every Black move is forced: %s",
+    (...steps) => {
+      const stage = new Stage(1, true);
+      for (const step of steps) stage.step(step);
+      stage.moveKnight(0, 0, 1);
+      stage.moveKnight(0, 1, 2);
+      stage.checkmate();
+      expect(status(stage.board, "b")).toBe("checkmate");
+    },
+  );
+
+  it("knights hop one knight move per step", () => {
+    for (let v = 0; v < 5; v++) {
+      const a = laneSquare(3, v);
+      const b = laneSquare(3, v + 1);
+      expect([Math.abs(a.x - b.x), Math.abs(a.y - b.y)]).toEqual([1, 2]);
+    }
+  });
+});
+
+function play(source: string, verify: boolean) {
+  const program = compile(source);
+  const run = new Run(program, verify);
+  run.runToEnd();
+  return { program, run };
+}
+
+describe("programs on the board", () => {
+  for (const example of examples) {
+    it(example.title, () => {
+      const verify = example.id !== "golden-ratio";
+      const { program, run } = play(example.source, verify);
+      const [xName, yName] = program.plot;
+      const king = run.stage.board.kings.b!;
+      expect(Math.floor(king.x / UNIT)).toBe(run.machine.regs[xName]);
+      expect(Math.floor(king.y / UNIT)).toBe(yName ? run.machine.regs[yName] : 0);
+      expect(status(run.stage.board, "b")).toBe("checkmate");
+    });
+  }
+
+  it("never moves the king just to read a plotted variable", () => {
+    const program = compile(examples.find((e) => e.id === "golden-ratio")!.source);
+    const state = initialState(program);
+    let previous = { ...state.regs };
+    while (!state.halted) {
+      step(program, state);
+      for (const name of program.plot) expect(state.regs[name]).toBeGreaterThanOrEqual(previous[name]);
+      previous = { ...state.regs };
+    }
+  });
+
+  it("plays the golden ratio with every move checked", () => {
+    const { run } = play(examples.find((e) => e.id === "golden-ratio")!.source, true);
+    expect(run.stage.board.kings.b).toEqual({ x: 1597 * UNIT, y: 2584 * UNIT });
+  });
+
+  it("catches a broken position", () => {
+    const stage = new Stage(0, true);
+    stage.board.set(-4, -1, undefined);
+    expect(() => stage.step("right")).toThrow();
+  });
+
+  it("plays random small programs with every move checked", () => {
+    const sources = [
+      "a = 3\nb = 2\nwhile a > 0:\n    a -= 1\n    b += 2\nwhile b > 3:\n    b -= 1\n    a += 1",
+      "x = 0\ny = 0\nfor i in range(3):\n    x += 2\n    y += 1\n    if x > 3:\n        x -= 3",
+      "p = 5\nq = p * 2\nplot(q, p)\nq = q // 3\np = p % 3",
+    ];
+    for (const source of sources) {
+      const { program, run } = play(source, true);
+      const king = run.stage.board.kings.b!;
+      expect(Math.floor(king.x / UNIT)).toBe(run.machine.regs[program.plot[0]]);
+      expect(status(run.stage.board, "b")).toBe("checkmate");
+    }
+  });
+});
