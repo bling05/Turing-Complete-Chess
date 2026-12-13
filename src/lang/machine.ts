@@ -1,0 +1,67 @@
+export type Instr =
+  | { op: "inc" | "dec"; reg: string; line: number }
+  | { op: "jz"; reg: string; target: number; line: number }
+  | { op: "jmp"; target: number; line: number }
+  | { op: "halt"; line: number };
+
+export type Program = {
+  instrs: Instr[];
+  vars: string[];
+  temps: string[];
+  plot: string[];
+};
+
+export type MachineState = {
+  pc: number;
+  regs: Record<string, number>;
+  steps: number;
+  halted: boolean;
+};
+
+export function initialState(program: Program): MachineState {
+  const regs: Record<string, number> = {};
+  for (const reg of [...program.vars, ...program.temps]) regs[reg] = 0;
+  return { pc: 0, regs, steps: 0, halted: program.instrs.length === 0 };
+}
+
+export function step(program: Program, state: MachineState) {
+  if (state.halted) return;
+  const instr = program.instrs[state.pc];
+  state.steps++;
+  switch (instr.op) {
+    case "inc":
+      state.regs[instr.reg]++;
+      state.pc++;
+      break;
+    case "dec":
+      if (state.regs[instr.reg] > 0) state.regs[instr.reg]--;
+      state.pc++;
+      break;
+    case "jz":
+      state.pc = state.regs[instr.reg] === 0 ? instr.target : state.pc + 1;
+      break;
+    case "jmp":
+      state.pc = instr.target;
+      break;
+    case "halt":
+      state.halted = true;
+      break;
+  }
+  if (state.pc >= program.instrs.length) state.halted = true;
+}
+
+export function run(program: Program, maxSteps = 10_000_000): MachineState {
+  const state = initialState(program);
+  while (!state.halted && state.steps < maxSteps) step(program, state);
+  return state;
+}
+
+export function formatProgram(program: Program): string[] {
+  const targets = new Set(program.instrs.flatMap((i) => ("target" in i ? [i.target] : [])));
+  return program.instrs.map((instr, index) => {
+    const label = targets.has(index) ? `L${index}:` : "";
+    const target = "target" in instr ? `L${instr.target}` : "";
+    const body = [instr.op.toUpperCase(), "reg" in instr ? instr.reg : "", target].filter(Boolean).join(" ");
+    return `${label.padEnd(7)}${body}`;
+  });
+}
