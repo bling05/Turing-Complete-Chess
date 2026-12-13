@@ -3,7 +3,7 @@ import { inCheck, isAttacked, legalMoves } from "../chess/rules";
 import { formatProgram, type Program } from "../lang/machine";
 import { UNIT } from "../sim/stage";
 import { Timeline } from "../sim/timeline";
-import BoardView, { type Bounds, type Guide, type Highlight } from "./BoardView";
+import BoardView, { type Bounds, type Guide, type Heat, type Highlight } from "./BoardView";
 import Confetti from "./Confetti";
 
 const SPEEDS = [1, 4, 16, 64, 256, 1024, 4096, 16384, 65536];
@@ -12,8 +12,20 @@ const SHAKE_MS = 500;
 const LOOP_PAUSE_MS = 4000;
 const MIN_FIT_SIZE = 24;
 
+const LAYERS = {
+  trail: "Trail",
+  grid: "Unit grid",
+  axes: "Axis labels",
+  heat: "Heat map",
+  step: "Code line",
+  forced: "Why moves are forced",
+};
+type Layer = keyof typeof LAYERS;
+
 type Props = {
   program: Program;
+  // The code the program was compiled from, for the code line layer.
+  source?: string;
   autoplay?: boolean;
   initialSpeed?: number;
   compact?: boolean;
@@ -31,6 +43,7 @@ const format = (n: number) => n.toLocaleString("en-US");
 
 export default function Viewer({
   program,
+  source,
   autoplay = false,
   initialSpeed = 64,
   compact = false,
@@ -50,7 +63,24 @@ export default function Viewer({
   const [fit, setFit] = useState<Bounds & { key: number }>();
   const [endedAt, setEndedAt] = useState(0);
   const [now, setNow] = useState(0);
-  const [showForced, setShowForced] = useState(false);
+  const [layers, setLayers] = useState<Record<Layer, boolean>>({
+    trail: true,
+    grid: false,
+    axes: false,
+    heat: false,
+    step: false,
+    forced: false,
+  });
+  const showForced = layers.forced;
+  const layersRef = useRef<HTMLDetailsElement>(null);
+
+  useEffect(() => {
+    const close = (e: PointerEvent) => {
+      if (!layersRef.current?.contains(e.target as Node)) layersRef.current?.removeAttribute("open");
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, []);
   const plyRef = useRef(0);
 
   useEffect(() => {
@@ -171,6 +201,27 @@ export default function Viewer({
     return { minX: b.minX, maxX: b.maxX, minY: b.minY, maxY: b.maxY };
   };
 
+  const heatCache = useRef({ upTo: -1, cells: new Map<string, number>(), max: 0, timeline });
+  const heatUpTo = (end: number): Heat => {
+    let h = heatCache.current;
+    if (h.timeline !== timeline || end < h.upTo) h = heatCache.current = { upTo: -1, cells: new Map(), max: 0, timeline };
+    for (let i = h.upTo + 1; i <= end; i++) {
+      const key = Math.floor(timeline.trailX[i] / UNIT) + "," + Math.floor(timeline.trailY[i] / UNIT);
+      const count = (h.cells.get(key) ?? 0) + 1;
+      h.cells.set(key, count);
+      h.max = Math.max(h.max, count);
+    }
+    h.upTo = end;
+    return { cells: h.cells, max: h.max };
+  };
+
+  const sourceLines = useMemo(() => source?.split("\n"), [source]);
+  const stepLabel = useMemo(() => {
+    if (!layers.step || pc === undefined) return undefined;
+    const text = line && sourceLines?.[line - 1]?.trim();
+    return text || formatProgram(program)[pc]?.trim();
+  }, [layers.step, pc, line, sourceLines, program]);
+
   const fitToTrail = () => setFit({ ...boundsUpTo(ply), key: performance.now() });
 
   const autoBounds = autoFit ? boundsUpTo(ply) : undefined;
@@ -197,8 +248,11 @@ export default function Viewer({
         <BoardView
           board={board}
           version={ply}
-          trail={{ xs: timeline.trailX, ys: timeline.trailY, count: ply + 1 }}
+          trail={layers.trail ? { xs: timeline.trailX, ys: timeline.trailY, count: ply + 1 } : undefined}
           guides={guides}
+          graph={layers.grid || layers.axes || layers.heat ? { unit: UNIT, grid: layers.grid, axes: layers.axes ? program.plot : undefined } : undefined}
+          heat={layers.heat ? heatUpTo(ply) : undefined}
+          label={stepLabel}
           highlights={forcedHighlights}
           follow={playing && !autoFit ? board.kings.b : undefined}
           fit={autoFitView ?? fit}
@@ -232,10 +286,17 @@ export default function Viewer({
         </select>
         <button onClick={fitToTrail}>Fit</button>
         {!compact && (
-          <label>
-            <input type="checkbox" checked={showForced} onChange={(e) => setShowForced(e.target.checked)} />
-            Show why moves are forced
-          </label>
+          <details className="layers" ref={layersRef}>
+            <summary>Layers</summary>
+            <div className="layers-menu">
+              {(Object.keys(LAYERS) as Layer[]).map((key) => (
+                <label key={key}>
+                  <input type="checkbox" checked={layers[key]} onChange={(e) => setLayers({ ...layers, [key]: e.target.checked })} />
+                  {LAYERS[key]}
+                </label>
+              ))}
+            </div>
+          </details>
         )}
       </div>
 

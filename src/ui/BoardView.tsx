@@ -6,6 +6,10 @@ export type Highlight = Square & { color: string; shape: "fill" | "dot" | "ring"
 export type Trail = { xs: number[]; ys: number[]; count: number };
 export type Bounds = { minX: number; maxX: number; minY: number; maxY: number };
 export type Guide = { from: Square; to: Square; color: string };
+// Plotted values as a graph: `unit` squares per step, with the king's pocket at value (0, 0) on square (0, 0).
+export type Graph = { unit: number; grid: boolean; axes?: string[] };
+// How many moves the king spent in each unit cell, keyed "x,y".
+export type Heat = { cells: Map<string, number>; max: number };
 
 type Props = {
   board: Board;
@@ -13,6 +17,9 @@ type Props = {
   highlights?: Highlight[];
   trail?: Trail;
   guides?: Guide[];
+  graph?: Graph;
+  heat?: Heat;
+  label?: string;
   follow?: Square;
   fit?: Bounds & { key: number };
   flashUntil?: number;
@@ -30,6 +37,19 @@ const MAX_SCALE = 160;
 const MAX_DRAWN_SQUARES = 250_000;
 const CLICK_SLOP = 6;
 const FOLLOW_PAUSE_MS = 3000;
+const TICK_GAP = 56;
+
+// The smallest of 1, 2, 5, 10, 20, 50… units that keeps ticks `gap` pixels apart.
+function tickStep(pixelsPerUnit: number, gap: number) {
+  let step = 1;
+  for (let i = 0; step * pixelsPerUnit < gap; i++) step *= i % 3 === 1 ? 2.5 : 2;
+  return step;
+}
+
+function gridColor(value: number, squareAlpha: number) {
+  const alpha = value === 0 ? 0.55 : 0.28;
+  return squareAlpha > 0.5 ? `rgba(0, 0, 0, ${alpha})` : `rgba(255, 255, 255, ${alpha * 0.6})`;
+}
 
 export default function BoardView(props: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -62,7 +82,7 @@ export default function BoardView(props: Props) {
 
     function draw() {
       frame = 0;
-      const { board, highlights = [], trail, guides = [], follow, flashUntil = 0 } = propsRef.current;
+      const { board, highlights = [], trail, guides = [], graph, heat, label, follow, flashUntil = 0 } = propsRef.current;
       const { width, height } = canvas.getBoundingClientRect();
       const ratio = window.devicePixelRatio || 1;
       if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
@@ -104,6 +124,46 @@ export default function BoardView(props: Props) {
           }
         }
         ctx.globalAlpha = 1;
+      }
+
+      if (heat && graph) {
+        const u = graph.unit;
+        const size = Math.max(u * s, 1);
+        const top = Math.log(heat.max + 1);
+        for (const [key, count] of heat.cells) {
+          const [x, y] = key.split(",").map(Number);
+          const sx = screenX(x * u);
+          const sy = screenY(y * u + u - 1.5);
+          if (sx + size < 0 || sx > width || sy + size < 0 || sy > height) continue;
+          ctx.fillStyle = `rgba(245, 150, 40, ${0.15 + (0.6 * Math.log(count + 1)) / top})`;
+          ctx.fillRect(sx, sy, size, size);
+        }
+      }
+
+      const pixelsPerUnit = graph ? graph.unit * s : 0;
+      const step = graph ? tickStep(pixelsPerUnit, graph.axes ? TICK_GAP : 12) : 1;
+      // Board coordinate of the line through value v.
+      const lineX = (v: number) => screenX(v * graph!.unit + graph!.unit / 2);
+      const lineY = (v: number) => screenY(v * graph!.unit - 0.5);
+      const firstX = graph ? Math.floor(minX / graph.unit / step) * step : 0;
+      const firstY = graph ? Math.floor(minY / graph.unit / step) * step : 0;
+
+      if (graph?.grid) {
+        ctx.lineWidth = 1;
+        for (let v = firstX; v * graph.unit <= maxX + graph.unit; v += step) {
+          ctx.strokeStyle = gridColor(v, squareAlpha);
+          ctx.beginPath();
+          ctx.moveTo(Math.round(lineX(v)) + 0.5, 0);
+          ctx.lineTo(Math.round(lineX(v)) + 0.5, height);
+          ctx.stroke();
+        }
+        for (let v = firstY; v * graph.unit <= maxY + graph.unit; v += step) {
+          ctx.strokeStyle = gridColor(v, squareAlpha);
+          ctx.beginPath();
+          ctx.moveTo(0, Math.round(lineY(v)) + 0.5);
+          ctx.lineTo(width, Math.round(lineY(v)) + 0.5);
+          ctx.stroke();
+        }
       }
 
       for (const h of highlights) {
@@ -190,6 +250,46 @@ export default function BoardView(props: Props) {
         ctx.beginPath();
         ctx.arc(screenX(king.x + 0.5), screenY(king.y - 0.5), 5, 0, Math.PI * 2);
         ctx.fill();
+      }
+
+      if (king && label) {
+        ctx.font = "12px ui-monospace, Consolas, monospace";
+        const textWidth = ctx.measureText(label).width;
+        const lx = screenX(king.x + 0.5) - textWidth / 2 - 6;
+        const ly = screenY(king.y) - Math.max(s * 0.25, 6) - 22;
+        ctx.fillStyle = "rgba(22, 21, 18, 0.85)";
+        ctx.beginPath();
+        ctx.roundRect(lx, ly, textWidth + 12, 20, 4);
+        ctx.fill();
+        ctx.fillStyle = "#e8e6e3";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText(label, lx + 6, ly + 10.5);
+      }
+
+      if (graph?.axes) {
+        const [xName = "", yName = ""] = graph.axes;
+        ctx.font = "11px ui-monospace, Consolas, monospace";
+        ctx.fillStyle = "rgba(22, 21, 18, 0.8)";
+        ctx.fillRect(0, height - 20, width, 20);
+        ctx.fillRect(0, 0, 40, height - 20);
+        ctx.fillStyle = "#bababa";
+        ctx.textBaseline = "middle";
+        ctx.textAlign = "center";
+        for (let v = Math.max(firstX, 0); v * graph.unit <= maxX + graph.unit; v += step) {
+          const x = lineX(v);
+          if (x > 44 && x < width - 60) ctx.fillText(v.toLocaleString("en-US"), x, height - 10);
+        }
+        ctx.textAlign = "right";
+        for (let v = Math.max(firstY, 0); v * graph.unit <= maxY + graph.unit; v += step) {
+          const y = lineY(v);
+          if (y > 24 && y < height - 28) ctx.fillText(v.toLocaleString("en-US"), 36, y);
+        }
+        ctx.fillStyle = "#e8e6e3";
+        ctx.textAlign = "right";
+        ctx.fillText(xName + " →", width - 8, height - 10);
+        ctx.textAlign = "left";
+        ctx.fillText("↑ " + yName, 6, 12);
       }
 
       if (king && performance.now() < flashUntil) {

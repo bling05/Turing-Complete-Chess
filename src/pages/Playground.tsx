@@ -102,7 +102,7 @@ export default function Playground() {
         </p>
       </div>
       <div className="viewer-pane">
-        {"program" in compiled ? <Viewer program={compiled.program} showRaw={showRaw} onLine={onLine} /> : <div className="empty">Fix the error to run the program.</div>}
+        {"program" in compiled ? <Viewer program={compiled.program} source={source} showRaw={showRaw} onLine={onLine} /> : <div className="empty">Fix the error to run the program.</div>}
       </div>
     </div>
   );

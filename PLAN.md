@@ -251,7 +251,7 @@ Each milestone ends with something that works.
 | 4 | Gadgets | every gadget in section 2 passes its tests (done) |
 | 5 | Compile and play | "addition" plays end to end; random-program tests pass (done) |
 | 6 | Playground | editor, errors, controls, timeline, variables panel with lane gauges, raw toggle, share links; works on a phone (done, except lane gauges) |
-| 7 | Home | front page hero, trail, checkmate moment, Layers menu with all overlays, footer (done, except the Layers menu: only the "why forced" overlay so far) |
+| 7 | Home | front page hero, trail, checkmate moment, Layers menu with all overlays, footer (done; the Layers menu has trail, unit grid, axis labels, heat map, code line and why forced) |
 | 8 | Examples page | all v1 examples, with cards (done) |
 | 9 | Later examples | square root search (multiplying two variables), negative numbers, circle, π by area |
 | 10 | Launch polish | About page, speed, README, final check on phones and tablets (About and README done) |

@@ -441,6 +441,42 @@ main.full {
   min-width: 5.5rem;
 }
 
+.layers {
+  position: relative;
+}
+
+.layers summary {
+  padding: 0.55rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--bright);
+  cursor: pointer;
+  list-style: none;
+}
+
+.layers summary:hover {
+  background: #3a3836;
+}
+
+.layers[open] summary {
+  border-color: var(--accent);
+}
+
+.layers-menu {
+  position: absolute;
+  z-index: 10;
+  bottom: calc(100% + 0.35rem);
+  right: 0;
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  white-space: nowrap;
+}
+
 .scrubber {
   width: 100%;
   accent-color: var(--accent);
