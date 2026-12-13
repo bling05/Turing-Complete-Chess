@@ -5,12 +5,14 @@ import { pieceImage, piecesReady } from "./pieces";
 export type Highlight = Square & { color: string; shape: "fill" | "dot" | "ring" };
 export type Trail = { xs: number[]; ys: number[]; count: number };
 export type Bounds = { minX: number; maxX: number; minY: number; maxY: number };
+export type Guide = { from: Square; to: Square; color: string };
 
 type Props = {
   board: Board;
   version: number;
   highlights?: Highlight[];
   trail?: Trail;
+  guides?: Guide[];
   follow?: Square;
   fit?: Bounds & { key: number };
   flashUntil?: number;
@@ -60,7 +62,7 @@ export default function BoardView(props: Props) {
 
     function draw() {
       frame = 0;
-      const { board, highlights = [], trail, follow, flashUntil = 0 } = propsRef.current;
+      const { board, highlights = [], trail, guides = [], follow, flashUntil = 0 } = propsRef.current;
       const { width, height } = canvas.getBoundingClientRect();
       const ratio = window.devicePixelRatio || 1;
       if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
@@ -120,6 +122,17 @@ export default function BoardView(props: Props) {
           ctx.strokeRect(sx + ctx.lineWidth / 2, sy + ctx.lineWidth / 2, s - ctx.lineWidth, s - ctx.lineWidth);
         }
       }
+
+      ctx.setLineDash([6, 6]);
+      ctx.lineWidth = 1.5;
+      for (const guide of guides) {
+        ctx.strokeStyle = guide.color;
+        ctx.beginPath();
+        ctx.moveTo(screenX(guide.from.x + 0.5), screenY(guide.from.y - 0.5));
+        ctx.lineTo(screenX(guide.to.x + 0.5), screenY(guide.to.y - 0.5));
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
 
       if (trail && trail.count > 1) {
         const buckets = 6;

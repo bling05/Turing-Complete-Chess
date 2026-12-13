@@ -3,12 +3,14 @@ import { legalMoves } from "../chess/rules";
 import { formatProgram, type Program } from "../lang/machine";
 import { UNIT } from "../sim/stage";
 import { Timeline } from "../sim/timeline";
-import BoardView, { type Bounds } from "./BoardView";
+import BoardView, { type Bounds, type Guide } from "./BoardView";
 import Confetti from "./Confetti";
 
 const SPEEDS = [1, 4, 16, 64, 256, 1024, 4096, 16384, 65536];
 const FLASH_MS = 1600;
 const SHAKE_MS = 500;
+const LOOP_PAUSE_MS = 4000;
+const MIN_FIT_SIZE = 24;
 
 type Props = {
   program: Program;
@@ -16,12 +18,30 @@ type Props = {
   initialSpeed?: number;
   compact?: boolean;
   showRaw?: boolean;
+  // Keep the whole trail in view instead of following the king.
+  autoFit?: boolean;
+  loop?: boolean;
+  scale?: number;
+  guides?: Guide[];
+  readout?: (values: Record<string, number>) => string;
   onLine?: (line: number | undefined) => void;
 };
 
 const format = (n: number) => n.toLocaleString("en-US");
 
-export default function Viewer({ program, autoplay = false, initialSpeed = 64, compact = false, showRaw = false, onLine }: Props) {
+export default function Viewer({
+  program,
+  autoplay = false,
+  initialSpeed = 64,
+  compact = false,
+  showRaw = false,
+  autoFit = false,
+  loop = false,
+  scale,
+  guides,
+  readout,
+  onLine,
+}: Props) {
   const timeline = useMemo(() => new Timeline(program), [program]);
   const [ply, setPly] = useState(0);
   const [playing, setPlaying] = useState(autoplay);
@@ -44,7 +64,7 @@ export default function Viewer({ program, autoplay = false, initialSpeed = 64, c
     let last = performance.now();
     let carry = 0;
     const tick = (time: number) => {
-      const dt = Math.min(time - last, 100) / 1000;
+      const dt = Math.min(Math.max(time - last, 0), 100) / 1000;
       last = time;
       if (!timeline.finished) {
         timeline.extend(8);
@@ -69,6 +89,17 @@ export default function Viewer({ program, autoplay = false, initialSpeed = 64, c
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
   }, [timeline, playing, speed]);
+
+  useEffect(() => {
+    if (!endedAt || !loop) return;
+    const timer = setTimeout(() => {
+      plyRef.current = 0;
+      setPly(0);
+      setEndedAt(0);
+      setPlaying(true);
+    }, LOOP_PAUSE_MS);
+    return () => clearTimeout(timer);
+  }, [endedAt, loop]);
 
   useEffect(() => {
     if (!endedAt) return;
@@ -103,19 +134,33 @@ export default function Viewer({ program, autoplay = false, initialSpeed = 64, c
     return legalMoves(timeline.boardAt(before), "b").length;
   }, [timeline, ply]);
 
-  const fitToTrail = () => {
-    let minX = Infinity;
-    let maxX = -Infinity;
-    let minY = Infinity;
-    let maxY = -Infinity;
-    for (let i = 0; i <= ply; i++) {
-      minX = Math.min(minX, timeline.trailX[i]);
-      maxX = Math.max(maxX, timeline.trailX[i]);
-      minY = Math.min(minY, timeline.trailY[i]);
-      maxY = Math.max(maxY, timeline.trailY[i]);
+  const trailBounds = useRef({ upTo: -1, minX: 0, maxX: 0, minY: 0, maxY: 0, timeline });
+  const boundsUpTo = (end: number): Bounds => {
+    let b = trailBounds.current;
+    if (b.timeline !== timeline || end < b.upTo) {
+      b = trailBounds.current = { upTo: -1, minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity, timeline };
     }
-    setFit({ minX, maxX, minY, maxY, key: performance.now() });
+    for (let i = b.upTo + 1; i <= end; i++) {
+      b.minX = Math.min(b.minX, timeline.trailX[i]);
+      b.maxX = Math.max(b.maxX, timeline.trailX[i]);
+      b.minY = Math.min(b.minY, timeline.trailY[i]);
+      b.maxY = Math.max(b.maxY, timeline.trailY[i]);
+    }
+    b.upTo = end;
+    return { minX: b.minX, maxX: b.maxX, minY: b.minY, maxY: b.maxY };
   };
+
+  const fitToTrail = () => setFit({ ...boundsUpTo(ply), key: performance.now() });
+
+  const autoBounds = autoFit ? boundsUpTo(ply) : undefined;
+  const autoFitView = autoBounds && {
+    minX: autoBounds.minX,
+    minY: autoBounds.minY,
+    maxX: Math.max(autoBounds.maxX, autoBounds.minX + MIN_FIT_SIZE),
+    maxY: Math.max(autoBounds.maxY, autoBounds.minY + MIN_FIT_SIZE),
+    key: ply,
+  };
+  const namedValues = Object.fromEntries(program.vars.map((name, i) => [name, values[i]]));
 
   const rawLines = useMemo(() => (showRaw ? formatProgram(program) : []), [program, showRaw]);
   const rawRef = useRef<HTMLOListElement>(null);
@@ -132,12 +177,14 @@ export default function Viewer({ program, autoplay = false, initialSpeed = 64, c
           board={board}
           version={ply}
           trail={{ xs: timeline.trailX, ys: timeline.trailY, count: ply + 1 }}
-          follow={playing ? board.kings.b : undefined}
-          fit={fit}
+          guides={guides}
+          follow={playing && !autoFit ? board.kings.b : undefined}
+          fit={autoFitView ?? fit}
           flashUntil={endedAt ? endedAt + FLASH_MS : 0}
-          scale={compact ? 10 : 24}
+          scale={scale ?? (compact ? 10 : 24)}
         />
         <Confetti burst={endedAt} />
+        {readout && <div className="readout">{readout(namedValues)}</div>}
         {checkmate && <div className="banner">Checkmate: the program finished</div>}
       </div>
 
