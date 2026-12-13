@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { legalMoves } from "../chess/rules";
+import { inCheck, isAttacked, legalMoves } from "../chess/rules";
 import { formatProgram, type Program } from "../lang/machine";
 import { UNIT } from "../sim/stage";
 import { Timeline } from "../sim/timeline";
-import BoardView, { type Bounds, type Guide } from "./BoardView";
+import BoardView, { type Bounds, type Guide, type Highlight } from "./BoardView";
 import Confetti from "./Confetti";
 
 const SPEEDS = [1, 4, 16, 64, 256, 1024, 4096, 16384, 65536];
@@ -50,6 +50,7 @@ export default function Viewer({
   const [fit, setFit] = useState<Bounds & { key: number }>();
   const [endedAt, setEndedAt] = useState(0);
   const [now, setNow] = useState(0);
+  const [showForced, setShowForced] = useState(false);
   const plyRef = useRef(0);
 
   useEffect(() => {
@@ -134,6 +135,26 @@ export default function Viewer({
     return legalMoves(timeline.boardAt(before), "b").length;
   }, [timeline, ply]);
 
+  const forcedHighlights = useMemo(() => {
+    const king = board.kings.b;
+    if (!showForced || !king) return undefined;
+    const blackToMove = ply % 2 === 1;
+    const targets = blackToMove ? legalMoves(board, "b").map((m) => m.to) : [];
+    const result: Highlight[] = [];
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        const x = king.x + dx;
+        const y = king.y + dy;
+        if (dx === 0 && dy === 0) continue;
+        if (targets.some((t) => t.x === x && t.y === y)) result.push({ x, y, color: "rgba(98, 153, 36, 0.8)", shape: "dot" });
+        else if (board.get(x, y) || isAttacked(board, x, y, "w") || blackToMove)
+          result.push({ x, y, color: "rgba(224, 60, 60, 0.35)", shape: "fill" });
+      }
+    }
+    if (inCheck(board, "b")) result.push({ ...king, color: "rgba(255, 0, 0, 0.7)", shape: "ring" });
+    return result;
+  }, [board, ply, showForced]);
+
   const trailBounds = useRef({ upTo: -1, minX: 0, maxX: 0, minY: 0, maxY: 0, timeline });
   const boundsUpTo = (end: number): Bounds => {
     let b = trailBounds.current;
@@ -178,6 +199,7 @@ export default function Viewer({
           version={ply}
           trail={{ xs: timeline.trailX, ys: timeline.trailY, count: ply + 1 }}
           guides={guides}
+          highlights={forcedHighlights}
           follow={playing && !autoFit ? board.kings.b : undefined}
           fit={autoFitView ?? fit}
           flashUntil={endedAt ? endedAt + FLASH_MS : 0}
@@ -209,6 +231,12 @@ export default function Viewer({
           ))}
         </select>
         <button onClick={fitToTrail}>Fit</button>
+        {!compact && (
+          <label>
+            <input type="checkbox" checked={showForced} onChange={(e) => setShowForced(e.target.checked)} />
+            Show why moves are forced
+          </label>
+        )}
       </div>
 
       <input
