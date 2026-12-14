@@ -234,6 +234,15 @@ export default function BoardView(props: Props) {
         }
       }
 
+      function tag(text: string, x: number, y: number) {
+        const w = Math.max(ctx.measureText(text).width + 8, 22);
+        ctx.fillStyle = "#f5c242";
+        ctx.fillRect(x - w / 2, y - 8, w, 16);
+        ctx.fillStyle = "#161512";
+        ctx.textAlign = "center";
+        ctx.fillText(text, x, y + 0.5);
+      }
+
       function drawPiece(x: number, y: number, color: string, image: HTMLImageElement | undefined) {
         if (image && s >= 12) {
           ctx.drawImage(image, screenX(x), screenY(y), s, s);
@@ -254,6 +263,8 @@ export default function BoardView(props: Props) {
 
       if (graph?.axes) {
         const [xName = "", yName = ""] = graph.axes;
+        const tagX = king ? Math.min(Math.max(screenX(king.x + 0.5), 60), width - 60) : -Infinity;
+        const tagY = king ? Math.min(Math.max(screenY(king.y - 0.5), 30), height - 30) : -Infinity;
         ctx.font = "11px ui-monospace, Consolas, monospace";
         ctx.fillStyle = "rgba(22, 21, 18, 0.8)";
         ctx.fillRect(0, height - 20, width, 20);
@@ -263,12 +274,30 @@ export default function BoardView(props: Props) {
         ctx.textAlign = "center";
         for (let v = firstX; v * graph.unit <= maxX + graph.unit; v += step) {
           const x = lineX(v);
-          if (x > 44 && x < width - 60) ctx.fillText(v.toLocaleString("en-US"), x, height - 10);
+          if (x > 44 && x < width - 60 && Math.abs(x - tagX) > 28) ctx.fillText(v.toLocaleString("en-US"), x, height - 10);
         }
         ctx.textAlign = "right";
         for (let v = firstY; v * graph.unit <= maxY + graph.unit; v += step) {
           const y = lineY(v);
-          if (y > 24 && y < height - 28) ctx.fillText(v.toLocaleString("en-US"), 36, y);
+          if (y > 24 && y < height - 28 && Math.abs(y - tagY) > 14) ctx.fillText(v.toLocaleString("en-US"), 36, y);
+        }
+        if (king) {
+          const vx = Math.floor(king.x / graph.unit);
+          const vy = Math.floor(king.y / graph.unit);
+          const kx = screenX(king.x + 0.5);
+          const ky = screenY(king.y - 0.5);
+          ctx.strokeStyle = "rgba(245, 194, 66, 0.6)";
+          ctx.lineWidth = 1;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.moveTo(kx, ky);
+          ctx.lineTo(kx, height - 20);
+          ctx.moveTo(kx, ky);
+          ctx.lineTo(40, ky);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          tag(vx.toLocaleString("en-US"), tagX, height - 10);
+          tag(vy.toLocaleString("en-US"), 20, tagY);
         }
         ctx.fillStyle = "#e8e6e3";
         ctx.textAlign = "right";
