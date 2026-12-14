@@ -44,6 +44,9 @@ export default function App() {
           <a href="#/about" className={route === "about" ? "active" : ""}>
             About
           </a>
+          <a href="https://github.com/bling05/Turing-Complete-Chess" target="_blank" rel="noreferrer">
+            ★ GitHub
+          </a>
         </nav>
       </header>
       <main className={route === "lab" ? "wide" : route === "playground" ? "full" : ""}>
