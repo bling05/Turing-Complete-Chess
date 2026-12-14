@@ -16,7 +16,7 @@ export default function Home() {
       <section className="hero">
         <h1>Turing Complete Chess</h1>
         <p className="lead">Write a program, and watch a chess king compute it on an infinite board using only legal moves.</p>
-        <Viewer program={queens.program} machine={queens.machine} view="machine" visual="queens" compact autoplay loop initialSpeed={4096} />
+        <Viewer program={queens.program} machine={queens.machine} view="machine" visual="queens" compact assemble autoplay loop initialSpeed={4096} />
         <p className="muted small">
           Queens solving the six queens puzzle. Each file a to f is a tower of White queens, and its height is the rank being tried. The small
           board shows those ranks as queens, with attacked squares in red. It ends on a2, b4, c6, d1, e3 and f5, where no two queens attack

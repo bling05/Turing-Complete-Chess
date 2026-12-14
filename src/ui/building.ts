@@ -11,7 +11,6 @@ const TRAVEL = 0.75;
 const SQUASH_MS = 150;
 const SETTLE_MS = 350;
 const THUD_REACH = 14;
-const SHAKE_MS = 150;
 const SHIFT_MS = 500;
 const SHIFT_STAGGER_MS = 40;
 const TOWER_STAGGER_MS = 150;
@@ -49,7 +48,7 @@ const ENTRANCE: Record<Kind, { moves: number; ms: number; wait: number }> = {
 export type Mover = { piece: Piece; path: Square[]; delay: number; ms: number; fade?: "in" | "out" };
 // The pieces that move when one starting position replaces another. `settled`
 // is where they end up, so those squares stay empty until then. `thuds` are
-// queens slamming home, which shake what's around them. `tiles` pops the
+// queens slamming home, which bounce what's around them. `tiles` pops the
 // board's squares in first. Times are milliseconds after `start`.
 export type Thud = Square & { time: number };
 export type Build = { start: number; end: number; movers: Mover[]; settled: Set<string>; landings: number[]; thuds: Thud[]; tiles: boolean };
@@ -286,13 +285,6 @@ export function bounceAt({ thuds, start }: Build, { x, y }: Square, now: number)
     if (away > 0 && away < THUD_REACH && Math.abs(thud.x - x) < 6 && t > 0 && t < 1) lift = Math.max(lift, 4 * t * (1 - t) * 0.45 * (1 - away / THUD_REACH));
   }
   return lift;
-}
-
-// How far the view shakes, from 1 down to 0. Only the last thud shakes it, or
-// a board with many queens would never hold still.
-export function shakeAt({ thuds, start }: Build, now: number) {
-  const since = now - start - Math.max(...thuds.map(({ time }) => time));
-  return since < 0 || since > SHAKE_MS ? 0 : 1 - since / SHAKE_MS;
 }
 
 // The size of a square as it pops in, a little too big before it settles.

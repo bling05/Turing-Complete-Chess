@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { Board, Square } from "../chess/board";
-import { bounceAt, moverAt, shakeAt, tileAt, type Build } from "./building";
+import { bounceAt, moverAt, tileAt, type Build } from "./building";
 import { pieceImage, piecesReady } from "./pieces";
 
 export type Highlight = Square & { color: string; shape: "fill" | "dot" | "ring" };
@@ -61,7 +61,6 @@ const CLICK_SLOP = 6;
 const FOLLOW_PAUSE_MS = 3000;
 const TICK_GAP = 56;
 const LAST_MOVE = "rgba(155, 199, 0, 0.41)";
-const SHAKE_PIXELS = 1.5;
 const DUST_MS = 320;
 
 // The zoom slider's position, 0 to 1000, for a scale.
@@ -157,10 +156,7 @@ export default function BoardView(props: Props) {
         }
       }
 
-      const s = cam.scale;
-      const shake = build && s >= 12 ? (shakeAt(build, now) * SHAKE_PIXELS) / s : 0;
-      const cx = cam.x + shake * Math.sin(now / 9);
-      const cy = cam.y + shake * Math.cos(now / 11);
+      const { x: cx, y: cy, scale: s } = cam;
       if (sliderRef.current) sliderRef.current.value = String(sliderValue(s));
       const screenX = (x: number) => (x - cx) * s + width / 2;
       const screenY = (y: number) => height / 2 - (y + 1 - cy) * s;
@@ -450,7 +446,7 @@ export default function BoardView(props: Props) {
       }
 
       const king = board.kings.b;
-      if (king && s < 12) {
+      if (king && s < 12 && !hidden(king.x, king.y)) {
         ctx.fillStyle = "#e03c3c";
         ctx.beginPath();
         ctx.arc(screenX(king.x + 0.5), screenY(king.y - 0.5), 5, 0, Math.PI * 2);

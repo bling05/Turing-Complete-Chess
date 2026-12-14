@@ -17,6 +17,10 @@ const SHAKE_MS = 500;
 const LOOP_PAUSE_MS = 4000;
 const MIN_FIT_SIZE = 24;
 const GLIDE_MS = 900;
+// Viewers narrower than this many pixels open on fewer towers.
+const NARROW = 600;
+// The highest row in view while a small viewer opens close up.
+const OPENING_TOP = 13;
 // The graph view opens on this many squares around the king.
 const GRAPH_START = 11;
 // Faster than this, single moves are too quick to slide or to hear.
@@ -52,6 +56,8 @@ type Props = {
   autoplay?: boolean;
   initialSpeed?: number;
   compact?: boolean;
+  // Small viewers only assemble the board when asked, and only before the first run.
+  assemble?: boolean;
   showRaw?: boolean;
   // Keep the whole trail in view instead of following the king.
   autoFit?: boolean;
@@ -139,6 +145,7 @@ export default function Viewer({
   autoplay = false,
   initialSpeed = 64,
   compact = false,
+  assemble = !compact,
   showRaw = false,
   autoFit = false,
   loop = false,
@@ -219,7 +226,7 @@ export default function Viewer({
   const seen = useRef(new Set<string>());
   const seenKey = `${fitKey} ${view}`;
   const fullBuild = useMemo(() => {
-    if (!layers.build || compact) return undefined;
+    if (!layers.build || !assemble) return undefined;
     const board = timeline.boardAt(0);
     const now = performance.now();
     if (!seen.current.has(seenKey)) return assembleAnimation(board, now, machineRun);
@@ -231,6 +238,8 @@ export default function Viewer({
   }, [seenKey]);
   const [skipped, setSkipped] = useState<Build>();
   const build = fullBuild === skipped ? undefined : fullBuild;
+  const [opened, setOpened] = useState<Build>();
+  const opening = compact && build !== undefined && build !== opened;
 
   useEffect(() => {
     if (!build || !sound) return;
@@ -450,9 +459,26 @@ export default function Viewer({
       return;
     }
     setUserCamera(false);
-    // Small viewers hold still and show every tower, since following the king jumps around.
-    setFit({ ...machineStart(machineRun, compact ? Infinity : 6), key: performance.now(), glide: edited && build ? GLIDE_MS : 0 });
+    // Small viewers hold still and show every tower, since following the king
+    // jumps around. They open close up if the board is being assembled.
+    const towers = opening ? (rootRef.current!.clientWidth < NARROW ? 2 : 4) : compact ? Infinity : 6;
+    const start = machineStart(machineRun, towers);
+    setFit({ ...start, maxY: opening ? OPENING_TOP : start.maxY, key: performance.now(), glide: edited && build ? GLIDE_MS : 0 });
   }, [timeline, compact, seenKey]);
+
+  // A small viewer pulls back to every tower as the last pieces land.
+  useEffect(() => {
+    if (!opening || !build || !machineRun) return;
+    const left = build.end - performance.now();
+    const pullBack = setTimeout(() => {
+      if (!userCamera) setFit({ ...machineStart(machineRun, Infinity), key: performance.now(), glide: GLIDE_MS });
+    }, left - GLIDE_MS);
+    const done = setTimeout(() => setOpened(build), left);
+    return () => {
+      clearTimeout(pullBack);
+      clearTimeout(done);
+    };
+  }, [opening, build, userCamera]);
 
   const parts = machineRun && machineParts(machineRun, board, ply, { parts: shown("parts"), rays: shown("rays"), pc });
 
@@ -528,7 +554,7 @@ export default function Viewer({
         />
         <Confetti burst={stalemate ? 0 : endedAt} />
         {readout && view === "graph" && <div className="readout">{readout(namedValues)}</div>}
-        {visual && (visual !== "path" || view === "machine") && NEEDS[visual].every((name) => program.vars.includes(name)) && (
+        {visual && !opening && (visual !== "path" || view === "machine") && NEEDS[visual].every((name) => program.vars.includes(name)) && (
           <Visual
             kind={visual}
             get={(name) => timeline.valueAt(settledStep, program.vars.indexOf(name))}
