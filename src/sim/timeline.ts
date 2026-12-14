@@ -24,9 +24,14 @@ export class Timeline {
   readonly trailX = new IntList();
   readonly trailY = new IntList();
   // For each instruction step: the instruction, its source line, and the variable values after it.
-  readonly pcs: number[] = [0];
-  readonly lines: number[] = [0];
-  readonly values: number[][];
+  // Values are packed one row per step, `width` numbers to a row.
+  readonly pcs = new IntList();
+  readonly lines = new IntList();
+  private history = new IntList();
+  // Steps that start a new line of code. Between them, values can be half
+  // moved into helpers, so pictures read values from just before a start.
+  private starts = new IntList();
+  private width: number;
   tooLong = false;
 
   constructor(
@@ -41,7 +46,39 @@ export class Timeline {
     const king = this.replay.kings.b!;
     this.trailX.push(king.x);
     this.trailY.push(king.y);
-    this.values = [program.vars.map((name) => this.run.machine.regs[name])];
+    this.pcs.push(0);
+    this.lines.push(0);
+    this.width = program.vars.length;
+    this.record();
+  }
+
+  private record() {
+    for (const name of this.program.vars) this.history.push(this.run.machine.regs[name]);
+  }
+
+  // Steps recorded so far, counting the start.
+  get steps() {
+    return this.width ? this.history.length / this.width : this.pcs.length;
+  }
+
+  valueAt(step: number, index: number) {
+    return this.history.at(step * this.width + index);
+  }
+
+  // The last step whose values are settled, at or before `step`.
+  settled(step: number) {
+    let low = 0;
+    let high = this.starts.length;
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      if (this.starts.at(mid) <= step + 1) low = mid + 1;
+      else high = mid;
+    }
+    return low === 0 ? 0 : Math.max(this.starts.at(low - 1) - 1, 0);
+  }
+
+  valuesAt(step: number): number[] {
+    return this.program.vars.map((_, i) => this.valueAt(step, i));
   }
 
   get moves() {
@@ -61,8 +98,10 @@ export class Timeline {
         const pc = run.machine.pc;
         run.next();
         this.pcs.push(pc);
-        this.lines.push(program.instrs[pc].line);
-        this.values.push(program.vars.map((name) => run.machine.regs[name]));
+        const line = program.instrs[pc].line;
+        if (line !== this.lines.at(this.lines.length - 1)) this.starts.push(this.lines.length);
+        this.lines.push(line);
+        this.record();
       }
       this.catchUp();
       if (this.moves.length > MAX_MOVES) this.tooLong = true;

@@ -127,7 +127,7 @@ export default function Playground() {
         </p>
       </div>
       <div className="viewer-pane">
-        {"program" in compiled ? <Viewer program={compiled.program} machine={compiled.machine} view={view} onViewChange={setView} source={source} showRaw={showRaw} onLine={onLine} /> : <div className="empty">Fix the error to run the program.</div>}
+        {"program" in compiled ? <Viewer program={compiled.program} machine={compiled.machine} view={view} onViewChange={setView} visual={shownExample?.visual} source={source} showRaw={showRaw} onLine={onLine} /> : <div className="empty">Fix the error to run the program.</div>}
       </div>
       {helpOpen && shownExample && <ExampleHelp example={shownExample} onClose={() => setHelpOpen(false)} />}
     </div>

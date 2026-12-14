@@ -6,6 +6,7 @@ import { UNIT } from "../sim/stage";
 import { Timeline, type View } from "../sim/timeline";
 import BoardView, { type Bounds, type Guide, type Heat, type Highlight } from "./BoardView";
 import Confetti from "./Confetti";
+import Visual, { NEEDS, type VisualKind } from "./Visual";
 import { machineBounds, machineParts, machineStart, registerValue } from "./machineParts";
 
 const SPEEDS = [1, 4, 16, 64, 256, 1024, 4096, 16384, 65536];
@@ -48,6 +49,8 @@ type Props = {
   scale?: number;
   guides?: Guide[];
   readout?: (values: Record<string, number>) => string;
+  // A picture of what this example works out, drawn over the board's corner.
+  visual?: VisualKind;
   onLine?: (line: number | undefined) => void;
 };
 
@@ -55,9 +58,9 @@ const format = (n: number) => n.toLocaleString("en-US");
 const SPARK_POINTS = 48;
 
 // A small line of one variable's history up to `end`.
-function Sparkline({ history, index, end }: { history: number[][]; index: number; end: number }) {
+function Sparkline({ timeline, index, end }: { timeline: Timeline; index: number; end: number }) {
   const count = Math.min(end + 1, SPARK_POINTS);
-  const values = Array.from({ length: count }, (_, i) => history[Math.round((i * end) / Math.max(count - 1, 1))][index]);
+  const values = Array.from({ length: count }, (_, i) => timeline.valueAt(Math.round((i * end) / Math.max(count - 1, 1)), index));
   const low = Math.min(...values);
   const high = Math.max(...values);
   const points = values.map((v, i) => `${(i / Math.max(count - 1, 1)) * 60},${16 - ((v - low) / Math.max(high - low, 1)) * 14}`);
@@ -83,6 +86,7 @@ export default function Viewer({
   scale,
   guides,
   readout,
+  visual,
   onLine,
 }: Props) {
   const view = machine ? requestedView : "graph";
@@ -130,7 +134,17 @@ export default function Viewer({
     setEndedAt(0);
   }, [timeline, autoplay]);
 
+  // Off-screen viewers stop generating and playing, so they don't slow the page.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(true);
   useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting));
+    observer.observe(rootRef.current!);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!visible) return;
     let frame = 0;
     let last = performance.now();
     let carry = 0;
@@ -159,7 +173,7 @@ export default function Viewer({
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [timeline, playing, speed]);
+  }, [timeline, playing, speed, visible]);
 
   useEffect(() => {
     if (!endedAt || !loop) return;
@@ -192,9 +206,9 @@ export default function Viewer({
   const total = timeline.moves.length;
   const atEnd = ply >= total && timeline.finished;
   const step = timeline.stepAt(ply);
-  const values = atEnd ? timeline.values[timeline.values.length - 1] : timeline.values[Math.max(step - 1, 0)];
-  const line = atEnd ? undefined : timeline.lines[step];
-  const pc = atEnd ? undefined : timeline.pcs[step];
+  const values = timeline.valuesAt(atEnd ? timeline.steps - 1 : Math.max(Math.min(step, timeline.steps) - 1, 0));
+  const line = atEnd || step >= timeline.lines.length ? undefined : timeline.lines.at(step);
+  const pc = atEnd || step >= timeline.pcs.length ? undefined : timeline.pcs.at(step);
   const finished = atEnd && timeline.run.done;
   const stalemate = finished && timeline.run.machine.stalemate;
 
@@ -302,11 +316,13 @@ export default function Viewer({
   // Largest size of each variable so far, to scale its gauge.
   const peaks = useRef({ upTo: 0, values: [] as number[], timeline });
   if (peaks.current.timeline !== timeline) peaks.current = { upTo: 0, values: [], timeline };
-  for (const row of timeline.values.slice(peaks.current.upTo)) {
-    row.forEach((v, i) => (peaks.current.values[i] = Math.max(peaks.current.values[i] ?? 1, Math.abs(v))));
+  for (let s = peaks.current.upTo; s < timeline.steps; s++) {
+    program.vars.forEach((_, i) => (peaks.current.values[i] = Math.max(peaks.current.values[i] ?? 1, Math.abs(timeline.valueAt(s, i)))));
   }
-  peaks.current.upTo = timeline.values.length;
+  peaks.current.upTo = timeline.steps;
 
+  // Pictures read values between lines of code, never half-way through one.
+  const settledStep = atEnd ? timeline.steps - 1 : timeline.settled(Math.max(Math.min(step, timeline.steps) - 1, 0));
   const namedValues = Object.fromEntries(program.vars.map((name, i) => [name, values[i]]));
 
   const rawLines = useMemo(() => (showRaw ? formatProgram(program) : []), [program, showRaw]);
@@ -318,12 +334,12 @@ export default function Viewer({
   const shaking = endedAt > 0 && !stalemate && now - endedAt < SHAKE_MS;
 
   return (
-    <div className={compact ? "viewer compact" : "viewer"}>
+    <div ref={rootRef} className={compact ? "viewer compact" : "viewer"}>
       <div className={shaking ? "viewer-board shake" : "viewer-board"}>
         <BoardView
           board={board}
           version={ply}
-          trail={shown("trail") ? { xs: timeline.trailX.data, ys: timeline.trailY.data, count: ply + 1 } : undefined}
+          trail={shown("trail") ? { xs: timeline.trailX.data, ys: timeline.trailY.data, count: ply + 1, unit: UNIT } : undefined}
           guides={view === "graph" ? guides : undefined}
           graph={shown("grid") || shown("axes") || shown("heat") ? { unit: UNIT, grid: layers.grid, axes: layers.axes ? program.plot : undefined } : undefined}
           heat={shown("heat") ? heatUpTo(ply) : undefined}
@@ -339,6 +355,14 @@ export default function Viewer({
         />
         <Confetti burst={stalemate ? 0 : endedAt} />
         {readout && view === "graph" && <div className="readout">{readout(namedValues)}</div>}
+        {visual && NEEDS[visual].every((name) => program.vars.includes(name)) && (
+          <Visual
+            kind={visual}
+            get={(name) => timeline.valueAt(settledStep, program.vars.indexOf(name))}
+            history={(name, s) => timeline.valueAt(timeline.settled(Math.min(Math.max(s, 0), timeline.steps - 1)), program.vars.indexOf(name))}
+            step={settledStep}
+          />
+        )}
         {finished && <div className="banner">{stalemate ? "Stalemate!" : "Checkmate!"}</div>}
       </div>
 
@@ -427,7 +451,7 @@ export default function Viewer({
                     <td>{name}</td>
                     <td>{format(values[i])}</td>
                     <td>
-                      <Sparkline history={timeline.values} index={i} end={atEnd ? timeline.values.length - 1 : Math.max(step - 1, 0)} />
+                      <Sparkline timeline={timeline} index={i} end={atEnd ? timeline.steps - 1 : Math.max(Math.min(step, timeline.steps) - 1, 0)} />
                     </td>
                     <td className="muted">
                       {axis === 0 ? (

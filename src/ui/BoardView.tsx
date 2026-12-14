@@ -3,7 +3,9 @@ import type { Board, Square } from "../chess/board";
 import { pieceImage, piecesReady } from "./pieces";
 
 export type Highlight = Square & { color: string; shape: "fill" | "dot" | "ring" };
-export type Trail = { xs: ArrayLike<number>; ys: ArrayLike<number>; count: number };
+// `unit`: squares per plotted unit. Zoomed out, the trail snaps to units, since
+// the king's small steps inside one don't show and cost a lot to draw.
+export type Trail = { xs: ArrayLike<number>; ys: ArrayLike<number>; count: number; unit?: number };
 export type Bounds = { minX: number; maxX: number; minY: number; maxY: number };
 export type Guide = { from: Square; to: Square; color: string };
 // Plotted values as a graph: `unit` squares per step, with the king's pocket at value (0, 0) on square (0, 0).
@@ -228,14 +230,35 @@ export default function BoardView(props: Props) {
           if (start >= end) continue;
           ctx.strokeStyle = `rgba(${TRAIL}, ${0.2 + (0.7 * (b + 1)) / buckets})`;
           ctx.beginPath();
-          let lastX = screenX(trail.xs[start] + 0.5);
-          let lastY = screenY(trail.ys[start] - 0.5);
+          const unit = trail.unit && s * trail.unit < 24 ? trail.unit : 0;
+          const snap = (v: number) => (unit ? Math.floor(v / unit) * unit + unit / 2 - 0.5 : v);
+          // Long runs pass the same spots many times. Each segment on screen is
+          // drawn once, and segments off screen are skipped.
+          const off = (x: number, y: number) => x < -20 || x > width + 20 || y < -20 || y > height + 20;
+          const seen = new Set<number>();
+          let lastX = screenX(snap(trail.xs[start]) + 0.5);
+          let lastY = screenY(snap(trail.ys[start]) - 0.5);
+          let lifted = false;
           ctx.moveTo(lastX, lastY);
           for (let i = start + 1; i <= end; i++) {
-            const px = screenX(trail.xs[i] + 0.5);
-            const py = screenY(trail.ys[i] - 0.5);
+            const px = screenX(snap(trail.xs[i]) + 0.5);
+            const py = screenY(snap(trail.ys[i]) - 0.5);
             if (i < end && Math.abs(px - lastX) < 0.75 && Math.abs(py - lastY) < 0.75) continue;
-            ctx.lineTo(px, py);
+            let skip = off(px, py) && off(lastX, lastY);
+            if (!skip && !off(px, py) && !off(lastX, lastY)) {
+              const a = (Math.round(lastX) + 32) * 8192 + Math.round(lastY) + 32;
+              const b = (Math.round(px) + 32) * 8192 + Math.round(py) + 32;
+              const key = a < b ? a * 67108864 + b : b * 67108864 + a;
+              skip = seen.has(key);
+              seen.add(key);
+            }
+            if (skip) {
+              lifted = true;
+            } else {
+              if (lifted) ctx.moveTo(lastX, lastY);
+              lifted = false;
+              ctx.lineTo(px, py);
+            }
             lastX = px;
             lastY = py;
           }

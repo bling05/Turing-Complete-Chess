@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { examples } from "../examples";
 import ExampleHelp from "../ui/ExampleHelp";
+import { QUEEN_FILES } from "../ui/Visual";
 import PathPicture, { QueensPicture } from "../ui/PathPicture";
 
 export default function Examples() {
@@ -12,7 +13,7 @@ export default function Examples() {
       <div className="cards">
         {examples.map((example) => (
           <article key={example.id} className="card">
-            {example.files ? <QueensPicture source={example.source} files={example.files} /> : <PathPicture source={example.source} />}
+            {example.visual === "queens" ? <QueensPicture source={example.source} files={QUEEN_FILES} /> : <PathPicture source={example.source} />}
             <h2>{example.title}</h2>
             <p>{example.summary}</p>
             <div className="views">

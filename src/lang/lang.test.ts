@@ -53,7 +53,7 @@ describe("examples", () => {
   }
 
   it("plots the named variables", () => {
-    expect(compile(examples[0].source).plot).toEqual(["a", "b"]);
+    expect(compile(examples.find((e) => e.id === "addition")!.source).plot).toEqual(["a", "b"]);
   });
 });
 

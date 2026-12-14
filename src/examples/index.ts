@@ -11,12 +11,28 @@ import sixQueens from "./six-queens.py?raw";
 import squareRoot from "./square-root.py?raw";
 
 import type { View } from "../sim/timeline";
+import type { VisualKind } from "../ui/Visual";
 
-export type Example = { id: string; title: string; summary: string; source: string; views: View[]; opens: View; explain: string[]; files?: string[] };
+export type Example = { id: string; title: string; summary: string; source: string; views: View[]; opens: View; explain: string[]; visual?: VisualKind };
 
 const both: View[] = ["graph", "machine"];
 
 export const examples: Example[] = [
+  {
+    id: "six-queens",
+    title: "Six queens",
+    summary: "Queens search for a way to place six queens that don't attack each other.",
+    source: sixQueens,
+    views: ["machine"],
+    opens: "machine",
+    visual: "queens",
+    explain: [
+      "The queens puzzle on a 6 × 6 board: place six queens so that no two share a rank, file or diagonal.",
+      "Each variable is a file, a to f, and its value is the queen's rank. Placing each queen, the program checks it against the ones before, and backs up when nothing fits.",
+      "The towers are themselves queens. When it ends, their heights read 2, 4, 6, 1, 3, 5: queens on a2, b4, c6, d1, e3 and f5, which is a solution.",
+      "So queens on an infinite board solve a puzzle about queens on a small one.",
+    ],
+  },
   {
     id: "addition",
     title: "Addition",
@@ -64,6 +80,7 @@ export const examples: Example[] = [
     source: goldenRatio,
     views: both,
     opens: "machine",
+    visual: "golden",
     explain: [
       "Builds Fibonacci numbers by adding each one to the last: 1, 1, 2, 3, 5, 8, 13 and on.",
       "Neighbours in the sequence get closer and closer to the golden ratio, about 1.618.",
@@ -78,6 +95,7 @@ export const examples: Example[] = [
     source: gcd,
     views: both,
     opens: "machine",
+    visual: "gcd",
     explain: [
       "Euclid's method from about 300 BC: keep taking the smaller number from the bigger one until they're equal.",
       "84 and 30 end at 6, the biggest number that divides both.",
@@ -91,6 +109,7 @@ export const examples: Example[] = [
     source: squareRoot,
     views: both,
     opens: "machine",
+    visual: "sqrt",
     explain: [
       "Finds the whole-number square root of 200 by guessing.",
       "low starts too small and high too big. Each round tries the middle and keeps whichever half the answer is in.",
@@ -118,25 +137,11 @@ export const examples: Example[] = [
     source: pi,
     views: both,
     opens: "machine",
+    visual: "pi",
     explain: [
       "Counts the squares inside a quarter circle of radius 20, row by row.",
       "A quarter circle's area is π × 20 × 20 ÷ 4, so the count comes out near 100 × π.",
       "It ends with inside = 316, close to 100 × π ≈ 314.",
-    ],
-  },
-  {
-    id: "six-queens",
-    title: "Six queens",
-    summary: "Queens search for a way to place six queens that don't attack each other.",
-    source: sixQueens,
-    views: ["machine"],
-    opens: "machine",
-    files: ["a", "b", "c", "d", "e", "f"],
-    explain: [
-      "The queens puzzle on a 6 × 6 board: place six queens so that no two share a rank, file or diagonal.",
-      "Each variable is a file, a to f, and its value is the queen's rank. Placing each queen, the program checks it against the ones before, and backs up when nothing fits.",
-      "The towers are themselves queens. When it ends, their heights read 2, 4, 6, 1, 3, 5: queens on a2, b4, c6, d1, e3 and f5, which is a solution.",
-      "So queens on an infinite board solve a puzzle about queens on a small one.",
     ],
   },
   {
@@ -159,6 +164,7 @@ export const examples: Example[] = [
     source: busyBeaver,
     views: both,
     opens: "machine",
+    visual: "beaver",
     explain: [
       "A Turing machine reads and writes 0s and 1s on a tape. The busy beaver is the one that writes the most 1s before stopping, for its number of states.",
       "This is a 3-state champion. It runs 14 steps and leaves 6 ones.",

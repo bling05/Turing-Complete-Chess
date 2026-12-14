@@ -698,3 +698,20 @@ main.full {
   font-size: 0.92rem;
   line-height: 1.5;
 }
+
+.queens-board,
+.visual {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  width: min(30%, 170px);
+  padding: 6px;
+  border-radius: 6px;
+  background: rgba(22, 21, 18, 0.88);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+.visual {
+  width: min(42%, 240px);
+}
