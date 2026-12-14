@@ -11,6 +11,7 @@ import { assembleAnimation, buildAnimation, type Build, type Position } from "./
 import Confetti from "./Confetti";
 import Visual, { ArrayBars, NEEDS, type VisualKind } from "./Visual";
 import Rulebook from "./Rulebook";
+import { linesAt, linkedOutlines } from "./codeLinks";
 import { graphRole, machineRole } from "./pieceRoles";
 import { playSound, unlockSound, type Sound } from "./sounds";
 import { endBounds, machineBounds, machineClose, machineParts, machineStart, registerValue } from "./machineParts";
@@ -82,6 +83,10 @@ type Props = {
   // A picture of what this example works out, drawn over the board's corner.
   visual?: VisualKind;
   onLine?: (line: number | undefined) => void;
+  // A line of code to light up on the board.
+  hoverLine?: number;
+  // The lines of code behind the step under the pointer.
+  onHoverLines?: (lines: number[]) => void;
   // Changing this plays the program from the start.
   playKey?: number;
   // Changing this frames the new program even if the person moved the camera.
@@ -170,6 +175,8 @@ export default function Viewer({
   readout,
   visual,
   onLine,
+  hoverLine,
+  onHoverLines,
   playKey = 0,
   fitKey = 0,
 }: Props) {
@@ -588,6 +595,9 @@ export default function Viewer({
 
   const [hover, setHover] = useState<Hover>();
   const role = hover && !(ply === 0 && build && performance.now() < build.end) ? (machineRun ? machineRole(machineRun, board, hover) : graphRole(timeline.run as Run, board, hover)) : undefined;
+  const hoverLines = hover && onHoverLines ? linesAt(timeline.run, hover).join() : "";
+  useEffect(() => onHoverLines?.(hoverLines ? hoverLines.split(",").map(Number) : []), [hoverLines, onHoverLines]);
+  const linked = hoverLine === undefined ? [] : linkedOutlines(timeline.run, board, hoverLine);
   const boardSize = rootRef.current?.firstElementChild?.getBoundingClientRect();
 
   const notes = useRef({ timeline, cache: new Map<number, string>() });
@@ -605,7 +615,7 @@ export default function Viewer({
           guides={view === "graph" ? guides : undefined}
           graph={shown("grid") || shown("axes") || shown("heat") ? { unit: UNIT, grid: layers.grid, axes: layers.axes ? program.plot : undefined } : undefined}
           heat={shown("heat") ? heatUpTo(ply) : undefined}
-          outlines={parts?.outlines}
+          outlines={[...(parts?.outlines ?? []), ...linked]}
           dotsBelow={machineRun instanceof ProgramRun ? 10 : undefined}
           rays={parts?.rays}
           label={stepLabel}

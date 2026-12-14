@@ -51,15 +51,24 @@ function cardText(run: ProgramRun, card: Card): string {
   }
 }
 
+// The box around an instruction's pieces.
+export function roomBounds(run: ProgramRun, room: number): Bounds {
+  const x = roomX(run.stations.length, room);
+  const card = run.cards[room - 1];
+  const top = CARD_ROW + Math.max(2, "tower" in card ? card.tower : 0, "number" in card ? card.number : 0);
+  return { minX: x, maxX: x + ROOM_WIDTH - 2, minY: CARD_ROW - 1, maxY: top };
+}
+
+export function towerBounds(run: MachineRun, station: number): Bounds {
+  const x = stationX(station);
+  return { minX: x - 5, maxX: x + 1, minY: 2, maxY: tubeTop(run.stage.highest[station]) };
+}
+
 // A numbered box around each instruction, with the one being run spelled out.
 function roomOutlines(run: ProgramRun, board: Board): Outline[] {
   const towers = run.stations.length;
   const current = currentRoom(board, towers);
-  const boxes = run.cards.map((card, i): Outline => {
-    const x = roomX(towers, i + 1);
-    const top = CARD_ROW + Math.max(2, "tower" in card ? card.tower : 0, "number" in card ? card.number : 0);
-    return { minX: x, maxX: x + ROOM_WIDTH - 2, minY: CARD_ROW - 1, maxY: top, label: `step ${i + 1}`, color: PART, labelAt: "top" };
-  });
+  const boxes = run.cards.map((_, i): Outline => ({ ...roomBounds(run, i + 1), label: `step ${i + 1}`, color: PART, labelAt: "top" }));
   // Last, so its longer label is on top.
   const [active] = boxes.splice(current - 1, 1);
   const x = roomX(towers, current);
@@ -164,10 +173,7 @@ export function machineParts(run: MachineRun, board: Board, ply: number, { parts
     const name = displayName(reg);
     const shows = negative ? value < 0 : value >= 0 || run.negativeStation(reg) === undefined;
     outlines.push({
-      minX: k - 5,
-      maxX: k + 1,
-      minY: 2,
-      maxY: tops[station],
+      ...towerBounds(run, station),
       label: shows ? `${name} = ${value.toLocaleString("en-US")}` : `${name} ${negative ? "< 0" : "≥ 0"}`,
       color: active && gadget?.kind === "step" ? ACTIVE : PART,
       glow: active && gadget?.kind === "step",

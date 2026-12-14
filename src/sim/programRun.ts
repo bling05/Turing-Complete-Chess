@@ -41,7 +41,7 @@ export const SYMBOLS: Record<Card["kind"], Kind[]> = {
 
 export const roomX = (towers: number, room: number) => stationX(towers - 1) + 7 + ROOM_WIDTH * (room - 1);
 
-// The instructions as cards, and the first instruction of each card. Runs of
+// The instructions as cards, and where each card's instructions start and end. Runs of
 // the same inc or dec become one card, and so do loops that count down to 0.
 // Jumps to the next instruction are left out.
 function makeCards({ instrs }: Program, tower: (reg: string) => number) {
@@ -84,7 +84,7 @@ function makeCards({ instrs }: Program, tower: (reg: string) => number) {
         throw new Error("stored programs have no negative numbers");
     }
   });
-  return { cards, starts };
+  return { cards, starts, ends };
 }
 
 // Towers for every register the code mentions, even in lines this run never reaches.
@@ -155,6 +155,7 @@ export function readCard(board: Board, towers: number, room: number): Card {
 export class ProgramRun extends MachineRun {
   readonly cards: Card[];
   private starts: number[];
+  private ends: number[];
   private dryRoom = 1;
 
   constructor(
@@ -163,10 +164,16 @@ export class ProgramRun extends MachineRun {
     private counting = false,
   ) {
     super(program, verify, counting, planFor(program), false);
-    const { cards, starts } = makeCards(program, (reg) => this.station(reg)! + 1);
+    const { cards, starts, ends } = makeCards(program, (reg) => this.station(reg)! + 1);
     this.cards = cards;
     this.starts = starts;
+    this.ends = ends;
     if (!counting) placeCards(this.stage.board, cards, this.stations.length);
+  }
+
+  // The lines of code a room's instruction came from.
+  linesOf(room: number): number[] {
+    return [...new Set(this.program.instrs.slice(this.starts[room - 1], this.ends[room - 1]).map((i) => i.line))];
   }
 
   private goTo(room: number) {

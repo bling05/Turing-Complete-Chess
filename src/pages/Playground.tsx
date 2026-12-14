@@ -43,6 +43,8 @@ function startingSource(): string {
 export default function Playground() {
   const [source, setSource] = useState(startingSource);
   const [runningLine, setRunningLine] = useState<number>();
+  const [hoverLine, setHoverLine] = useState<number>();
+  const [linkedLines, setLinkedLines] = useState<number[]>([]);
   const [showRaw, setShowRaw] = useState(false);
   const [view, setView] = useState(startingView);
   const { built, failed, note, playKey, edit, run, load } = useLiveProgram(source, view);
@@ -51,6 +53,9 @@ export default function Playground() {
   const [exampleId, setExampleId] = useState(() => examples.find((e) => e.source === source)?.id);
   const [helpOpen, setHelpOpen] = useState(false);
   const shownExample = examples.find((e) => e.id === exampleId);
+
+  // After an edit, line numbers may not match the board yet.
+  const upToDate = built?.source === source;
 
   const onLine = useCallback((line: number | undefined) => setRunningLine(line), []);
 
@@ -110,7 +115,9 @@ export default function Playground() {
         <CodeEditor
           value={source}
           onChange={onEdit}
-          runningLine={built?.source === source ? runningLine : undefined}
+          runningLine={upToDate ? runningLine : undefined}
+          linkedLines={upToDate ? linkedLines : undefined}
+          onHoverLine={setHoverLine}
           errorLine={failed?.source === source ? failed.line : undefined}
         />
         {failed && <p className="warn">{failed.error}</p>}
@@ -133,6 +140,8 @@ export default function Playground() {
             source={built.source}
             showRaw={showRaw}
             onLine={onLine}
+            hoverLine={upToDate ? hoverLine : undefined}
+            onHoverLines={setLinkedLines}
             playKey={playKey}
             fitKey={fitKey}
           />

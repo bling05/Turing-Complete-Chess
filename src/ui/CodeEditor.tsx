@@ -11,9 +11,12 @@ type Props = {
   onChange: (value: string) => void;
   runningLine?: number;
   errorLine?: number;
+  // Lines behind the step under the pointer on the board.
+  linkedLines?: number[];
+  onHoverLine?: (line: number | undefined) => void;
 };
 
-const setMarks = StateEffect.define<{ running?: number; error?: number }>();
+const setMarks = StateEffect.define<{ running?: number; error?: number; linked?: number[] }>();
 
 const marks = StateField.define<DecorationSet>({
   create: () => Decoration.none,
@@ -29,6 +32,7 @@ const marks = StateField.define<DecorationSet>({
       };
       add(effect.value.error, "cm-error-line");
       add(effect.value.running, "cm-running-line");
+      effect.value.linked?.forEach((line) => add(line, "cm-linked-line"));
       value = Decoration.set(ranges, true);
     }
     return value;
@@ -43,6 +47,7 @@ const theme = EditorView.theme(
     ".cm-gutters": { backgroundColor: "#262421", color: "#6b6b6b", border: "none" },
     ".cm-activeLine, .cm-activeLineGutter": { backgroundColor: "transparent" },
     ".cm-running-line": { backgroundColor: "rgba(54, 146, 231, 0.25)" },
+    ".cm-linked-line": { boxShadow: "inset 3px 0 #96dc6e", backgroundImage: "linear-gradient(rgba(150, 220, 110, 0.2), rgba(150, 220, 110, 0.2))" },
     ".cm-error-line": { backgroundColor: "rgba(224, 60, 60, 0.25)" },
     "&.cm-focused .cm-selectionBackground, .cm-selectionBackground": { backgroundColor: "#3a4a5c" },
     ".cm-cursor": { borderLeftColor: "#e8e6e3" },
@@ -58,13 +63,15 @@ const colors = HighlightStyle.define([
   { tag: tags.function(tags.variableName), color: "#6cb4f0" },
 ]);
 
-export default function CodeEditor({ value, onChange, runningLine, errorLine }: Props) {
+export default function CodeEditor({ value, onChange, runningLine, errorLine, linkedLines, onHoverLine }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView>(null);
   const onChangeRef = useRef(onChange);
+  const onHoverRef = useRef(onHoverLine);
 
   useEffect(() => {
     onChangeRef.current = onChange;
+    onHoverRef.current = onHoverLine;
   });
 
   useEffect(() => {
@@ -79,6 +86,14 @@ export default function CodeEditor({ value, onChange, runningLine, errorLine }: 
           syntaxHighlighting(colors),
           marks,
           EditorState.tabSize.of(4),
+          EditorView.domEventHandlers({
+            mousemove(event, editor) {
+              const height = event.clientY - editor.documentTop;
+              const inside = height >= 0 && height < editor.contentHeight;
+              onHoverRef.current?.(inside ? editor.state.doc.lineAt(editor.lineBlockAtHeight(height).from).number : undefined);
+            },
+            mouseleave: () => onHoverRef.current?.(undefined),
+          }),
           EditorView.updateListener.of((update) => {
             if (update.docChanged) onChangeRef.current(update.state.doc.toString());
           }),
@@ -96,8 +111,8 @@ export default function CodeEditor({ value, onChange, runningLine, errorLine }: 
   }, [value]);
 
   useEffect(() => {
-    view.current!.dispatch({ effects: setMarks.of({ running: runningLine, error: errorLine }) });
-  }, [runningLine, errorLine]);
+    view.current!.dispatch({ effects: setMarks.of({ running: runningLine, error: errorLine, linked: linkedLines }) });
+  }, [runningLine, errorLine, linkedLines]);
 
   return <div ref={host} className="code-editor" />;
 }
