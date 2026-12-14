@@ -41,11 +41,11 @@ export default function Home() {
             <li>In the Graph view, the Black king's square holds two variables, so its path draws a picture.</li>
             <li>When the program finishes, Black is checkmated.</li>
           </ol>
-          <Viewer program={dragon} compact autoplay loop autoFit initialSpeed={1024} />
+          <Viewer program={dragon} compact autoplay loop autoFit initialSpeed={4096} />
         </div>
         <p className="muted small">
-          Above: the dragon curve, the shape you get by folding a strip of paper in half eight times and unfolding it. The king draws it in about
-          24,000 legal moves.
+          Above: the dragon curve, the shape you get by folding a strip of paper in half nine times and unfolding it. The king draws it in about
+          47,000 legal moves.
         </p>
       </section>
     </>

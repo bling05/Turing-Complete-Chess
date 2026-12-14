@@ -1,5 +1,5 @@
-# The dragon curve: fold a strip of paper in half 8 times, then unfold it.
-# The step number n is kept in binary as bits b0 to b7. Each step adds 1 to it,
+# The dragon curve: fold a strip of paper in half 9 times, then unfold it.
+# The step number n is kept in binary as bits b0 to b8. Each step adds 1 to it,
 # and turns left or right by the bit just above n's lowest 1.
 x = 0
 y = 0
@@ -14,6 +14,7 @@ b4 = 0
 b5 = 0
 b6 = 0
 b7 = 0
+b8 = 0
 more = 1
 while more == 1:
     x += 2 * dx
@@ -70,6 +71,17 @@ while more == 1:
         b5 = 0
         b6 = 0
         b7 = 1
+        turn = b8
+    elif b8 == 0:
+        b0 = 0
+        b1 = 0
+        b2 = 0
+        b3 = 0
+        b4 = 0
+        b5 = 0
+        b6 = 0
+        b7 = 0
+        b8 = 1
     else:
         more = 0
     t = dx

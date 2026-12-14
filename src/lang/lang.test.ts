@@ -40,7 +40,7 @@ describe("examples", () => {
     circle: { x: 64, y: 0, steps: 50, below: 1 },
     pi: { r: 20, inside: 316, x: 4, y: 20, gap: -40 },
     "six-queens": { done: 1, a: 2, b: 4, c: 6, d: 1, e: 3, f: 5 },
-    "dragon-curve": { x: 32, y: 0, dx: -1, dy: 0, b0: 1, b1: 1, b2: 1, b3: 1, b4: 1, b5: 1, b6: 1, b7: 1, more: 0, turn: 0, t: 0 },
+    "dragon-curve": { x: 32, y: 32, dx: -1, dy: 0, b0: 1, b1: 1, b2: 1, b3: 1, b4: 1, b5: 1, b6: 1, b7: 1, b8: 1, more: 0, turn: 0, t: 0 },
     "busy-beaver": { left: 0, right: 0, state: 0, steps: 14, bit: 1, go: 1, ones: 6 },
   };
 

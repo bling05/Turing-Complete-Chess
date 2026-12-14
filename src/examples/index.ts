@@ -155,10 +155,10 @@ export const examples: Example[] = [
     opens: "graph",
     visual: "path",
     explain: [
-      "Fold a strip of paper in half eight times, unfold it, and open every crease to a right angle. The shape is the dragon curve.",
+      "Fold a strip of paper in half nine times, unfold it, and open every crease to a right angle. The shape is the dragon curve.",
       "Turn number n is left or right depending on n in binary: find its lowest 1, and look at the bit just above it.",
-      "The step number is kept as 8 bits, b0 to b7, that count up like an odometer. Working it out from a plain number would take 2 million moves instead of 24 thousand.",
-      "The king walks all 256 segments in one unbroken path, and never goes over the same stretch twice.",
+      "The step number is kept as 9 bits, b0 to b8, that count up like an odometer. Working it out from a plain number would take 8 million moves instead of 47 thousand.",
+      "The king walks all 512 segments in one unbroken path, and never goes over the same stretch twice.",
     ],
   },
   {
