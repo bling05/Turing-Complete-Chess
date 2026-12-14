@@ -77,14 +77,21 @@ export function machineBounds(run: MachineRun): Bounds {
   return { minX: FENCE_X - 1, maxX, minY: WALKER_ROW - 4, maxY: top + 1 };
 }
 
-// The king and the program counter, for the mate at the end.
-export function endBounds(run: ProgramRun, board: Board): Bounds {
-  const start = machineStart(run);
-  return {
-    ...start,
-    minX: Math.min(start.minX, board.kings.b!.x - 6),
-    maxX: Math.max(start.maxX, counterSquare(board, run.stations.length).x + ROOM_WIDTH),
-  };
+// Smaller than this many pixels a square, pieces are hard to make out.
+const MIN_END_SQUARE = 14;
+
+// Where to look for the mate at the end. If both pieces are in `start`, nothing
+// moves. Otherwise it's a view of both, or of the queen first and then the king.
+export function endBounds(run: MachineRun, board: Board, start: Bounds, width: number): { queen?: Bounds; king?: Bounds } {
+  const queen = run instanceof ProgramRun ? counterSquare(board, run.stations.length).x : run.stage.halter.x;
+  const king = board.kings.b!.x;
+  const inView = (x: number) => x >= start.minX && x <= start.maxX;
+  if (inView(queen) && inView(king)) return {};
+  const both = { ...start, minX: Math.min(start.minX, king - ROOM_WIDTH), maxX: Math.max(start.maxX, queen + ROOM_WIDTH) };
+  if (width / (both.maxX - both.minX) >= MIN_END_SQUARE) return { queen: both };
+  const half = Math.floor((start.maxX - start.minX) / 2);
+  const around = (x: number) => ({ ...start, minX: x - half, maxX: x + half });
+  return { queen: around(queen), king: around(king) };
 }
 
 // A first look: up to `towers` towers, up to a little above where the queens start.
@@ -107,9 +114,10 @@ export function machineClose(run: MachineRun, width: number): Bounds {
   return { ...machineStart(run), minX: stationX(first) - 6, maxX: stationX(first + towers - 1) + 2 };
 }
 
-type Options = { parts: boolean; rays: boolean; pc?: number };
+// `landed` is false while the queen that mates is still dropping.
+type Options = { parts: boolean; rays: boolean; pc?: number; landed: boolean };
 
-export function machineParts(run: MachineRun, board: Board, ply: number, { parts, rays, pc }: Options) {
+export function machineParts(run: MachineRun, board: Board, ply: number, { parts, rays, pc, landed }: Options) {
   const outlines: Outline[] = [];
   const lines: Ray[] = [];
   const gadget = ply < run.stage.moves.length ? gadgetAt(run.stage.gadgets, ply) : undefined;
@@ -123,7 +131,7 @@ export function machineParts(run: MachineRun, board: Board, ply: number, { parts
     if (value > 0 && open1) lines.push({ from: { x: k - 1, y: 3 + value }, to: { x: k - 1, y: 0 }, color: RAY });
     if (value === 0 && open2) lines.push({ from: { x: k + queenOffset(0)[0], y: 4 }, to: { x: k + 1, y: 0 }, color: RAY });
   }
-  if (rays) {
+  if (rays && landed) {
     for (const { from, to } of run.stage.shots) if (board.get(from.x, from.y)) lines.push({ from, to, color: RAY });
   }
   if (!parts) return { outlines, rays: lines };

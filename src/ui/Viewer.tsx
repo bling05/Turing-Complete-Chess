@@ -30,8 +30,13 @@ const GRAPH_START = 11;
 // Faster than this, single moves are too quick to slide or to hear.
 const MAX_SINGLE_SPEED = 16;
 const SLIDE_MS = 220;
+// The last move waits a beat, then plays at this pace whatever the speed.
+const LAST_HOLD_MS = 800;
+const LAST_SLIDE_MS = 500;
 const SOUND_KEY = "sound";
 const ROLE_WIDTH = 220;
+
+const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const LAYERS = {
   trail: "Trail",
@@ -190,7 +195,7 @@ export default function Viewer({
     heat: false,
     parts: true,
     rays: true,
-    build: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    build: !reducedMotion(),
     step: false,
     forced: false,
   });
@@ -206,10 +211,12 @@ export default function Viewer({
     return () => document.removeEventListener("pointerdown", close);
   }, []);
   const plyRef = useRef(0);
+  // When the wait before the last move, or the move itself, is over.
+  const lastMoveTimer = useRef(0);
   const [slide, setSlide] = useState<Slide & { ply: number }>();
   // Slides the piece that moves between `ply` and the move before or after it.
   const slideTo = (ply: number, delta: 1 | -1, ms: number) => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (reducedMotion()) return;
     const { from, to } = timeline.moves.at(delta > 0 ? ply - 1 : ply);
     setSlide({ ...(delta > 0 ? { from, to } : { from: to, to: from }), start: performance.now(), ms, ply });
   };
@@ -300,20 +307,39 @@ export default function Viewer({
         setGenerated(timeline.moves.length);
       }
       if (playing && !(build && time < build.end)) {
-        carry += speed * dt;
-        const advance = Math.floor(carry);
-        carry -= advance;
-        const next = Math.min(plyRef.current + advance, timeline.moves.length);
-        if (next !== plyRef.current) {
-          plyRef.current = next;
-          setPly(next);
-          if (speed <= MAX_SINGLE_SPEED) slideTo(next, 1, Math.min(SLIDE_MS, 800 / speed));
-          const ended = next === timeline.moves.length && timeline.run.done;
-          if (sound && (ended || speed <= MAX_SINGLE_SPEED)) playSound(soundAt(timeline, next), !ended && speed === MAX_SINGLE_SPEED ? 0.5 : 1);
-        }
-        if (next === timeline.moves.length && timeline.finished) {
-          setPlaying(false);
-          if (timeline.run.done) setEndedAt(performance.now());
+        const { length } = timeline.moves;
+        const { done } = timeline.run;
+        if (done && plyRef.current >= length - 1) {
+          carry = 0;
+          if (plyRef.current === length) {
+            if (time >= lastMoveTimer.current) {
+              setPlaying(false);
+              setEndedAt(performance.now());
+              if (sound) playSound(soundAt(timeline, length));
+            }
+          } else if (!lastMoveTimer.current) {
+            lastMoveTimer.current = time + Math.max(LAST_HOLD_MS, 1000 / speed);
+          } else if (time >= lastMoveTimer.current) {
+            lastMoveTimer.current = time + (reducedMotion() ? 0 : LAST_SLIDE_MS);
+            plyRef.current = length;
+            setPly(length);
+            slideTo(length, 1, LAST_SLIDE_MS);
+          }
+        } else {
+          lastMoveTimer.current = 0;
+          carry += speed * dt;
+          const advance = Math.floor(carry);
+          carry -= advance;
+          const next = Math.min(plyRef.current + advance, done ? length - 1 : length);
+          if (next !== plyRef.current) {
+            plyRef.current = next;
+            setPly(next);
+            if (speed <= MAX_SINGLE_SPEED) {
+              slideTo(next, 1, Math.min(SLIDE_MS, 800 / speed));
+              if (sound) playSound(soundAt(timeline, next), speed === MAX_SINGLE_SPEED ? 0.5 : 1);
+            }
+          }
+          if (next === length && timeline.tooLong) setPlaying(false);
         }
       }
       if (playing || !timeline.finished) frame = requestAnimationFrame(tick);
@@ -346,6 +372,7 @@ export default function Viewer({
   const seek = (target: number) => {
     const next = Math.max(0, Math.min(target, timeline.moves.length));
     plyRef.current = next;
+    lastMoveTimer.current = 0;
     setPly(next);
   };
 
@@ -368,6 +395,8 @@ export default function Viewer({
   const line = atEnd || step >= timeline.lines.length ? undefined : timeline.lines.at(step);
   const pc = atEnd || step >= timeline.pcs.length ? undefined : timeline.pcs.at(step);
   const finished = atEnd && timeline.run.done;
+  // While the last move is still sliding, it hasn't landed.
+  const landed = finished && !playing;
   const stalemate = finished && timeline.run.machine.stalemate;
 
   useEffect(() => onLine?.(line), [line, onLine]);
@@ -494,19 +523,26 @@ export default function Viewer({
     };
   }, [opening, build, userCamera]);
 
-  // Pulls back if the king or the queen that mates him is out of view.
+  // Brings the mate into view: both pieces if they fit, or else the queen's drop and then the king.
+  const closing = timeline.run.done && ply >= total - 1 && !timeline.run.machine.stalemate;
   const pulledBack = useRef(false);
   useEffect(() => {
-    if (!(machineRun instanceof ProgramRun) || userCamera) return;
-    const start = machineStart(machineRun);
-    const end = finished && !timeline.run.machine.stalemate ? endBounds(machineRun, board) : undefined;
-    const far = end && (end.minX < start.minX || end.maxX > start.maxX);
-    if (far) setFit({ ...end, key: performance.now(), glide: GLIDE_MS });
-    else if (pulledBack.current && ply === 0) setFit({ ...start, key: performance.now() });
-    if (far || ply === 0) pulledBack.current = !!far;
-  }, [finished, ply === 0, timeline]);
+    if (!machineRun || userCamera) return;
+    const glide = reducedMotion() ? 0 : GLIDE_MS;
+    const width = rootRef.current!.clientWidth;
+    const start = compact ? machineClose(machineRun, width) : machineStart(machineRun);
+    if (closing) {
+      const { queen, king } = endBounds(machineRun, board, start, width);
+      const target = landed ? king : queen;
+      if (target) setFit({ ...target, key: performance.now(), glide });
+      pulledBack.current ||= !!target;
+    } else if (pulledBack.current && ply === 0) {
+      setFit({ ...start, key: performance.now() });
+      pulledBack.current = false;
+    }
+  }, [closing, landed, ply === 0, timeline]);
 
-  const parts = machineRun && machineParts(machineRun, board, ply, { parts: shown("parts"), rays: shown("rays"), pc });
+  const parts = machineRun && machineParts(machineRun, board, ply, { parts: shown("parts"), rays: shown("rays"), pc, landed: landed || !finished });
 
   const autoBounds = autoFit && !userCamera ? boundsUpTo(ply) : undefined;
   const autoFitView = autoBounds && {
@@ -617,7 +653,7 @@ export default function Viewer({
             ))}
           </div>
         )}
-        {finished && <div className="banner">{timeline.run.machine.error ? `Stopped: ${timeline.run.machine.error}` : stalemate ? "Stalemate!" : "Checkmate!"}</div>}
+        {landed && <div className="banner">{timeline.run.machine.error ? `Stopped: ${timeline.run.machine.error}` : stalemate ? "Stalemate!" : "Checkmate!"}</div>}
       </div>
 
       <div className="controls">
