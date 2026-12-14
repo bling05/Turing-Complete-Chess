@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import QueensBoard from "./QueensBoard";
 
-export type VisualKind = "queens" | "golden" | "gcd" | "pi" | "beaver" | "search" | "path";
+export type VisualKind = "queens" | "golden" | "gcd" | "pi" | "search" | "path";
 
 export const QUEEN_FILES = ["a", "b", "c", "d", "e", "f"];
 
@@ -11,7 +11,6 @@ export const NEEDS: Record<VisualKind, string[]> = {
   golden: ["a", "b"],
   gcd: ["a", "b"],
   pi: ["r", "x", "y", "inside"],
-  beaver: ["tape[0]", "head", "state", "steps"],
   search: ["secret", "low", "high"],
   path: ["x", "y"],
 };
@@ -43,8 +42,6 @@ export default function Visual({ kind, get, history, step, from = 0 }: Props) {
       return <Gcd get={get} history={history} step={step} />;
     case "pi":
       return <Pi get={get} />;
-    case "beaver":
-      return <Beaver get={get} />;
     case "search":
       return <Search get={get} history={history} step={step} />;
     case "path":
@@ -160,33 +157,6 @@ function Pi({ get }: { get: (name: string) => number }) {
   );
 }
 
-// The Turing machine's tape: left holds the cells left of the head, nearest
-// first, and right holds the head's cell and the cells to its right.
-function Beaver({ get }: { get: (name: string) => number }) {
-  const cells: number[] = [];
-  for (let i = 0; i < 13; i++) cells.push(get(`tape[${i}]`));
-  const head = get("head");
-  const state = get("state");
-  const names = ["halted", "A", "B", "C"];
-  return (
-    <svg className="visual" viewBox="-2 -14 106 40" aria-label="The Turing machine's tape">
-      <text x={0} y={-5} fontSize={7} fill={TEXT}>
-        state {names[state] ?? state}, step {get("steps")}
-      </text>
-      {cells.map((cell, i) => (
-        <g key={i}>
-          <rect x={i * 7.6} y={0} width={7} height={9} fill={cell ? GOLD : "#262421"} stroke={i === head ? ACCENT : "#404040"} strokeWidth={i === head ? 1.2 : 0.5} />
-          <text x={i * 7.6 + 3.5} y={6.6} fontSize={5.5} textAnchor="middle" fill={cell ? "#161512" : TEXT}>
-            {cell}
-          </text>
-        </g>
-      ))}
-      <text x={head * 7.6 + 3.5} y={17} fontSize={6} textAnchor="middle" fill={ACCENT}>
-        ▲ head
-      </text>
-    </svg>
-  );
-}
 
 // The range low to high closing in on the secret.
 function Search({ get, history, step }: Part) {

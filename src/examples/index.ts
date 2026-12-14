@@ -1,5 +1,4 @@
 import addition from "./addition.py?raw";
-import busyBeaver from "./busy-beaver.py?raw";
 import circle from "./circle.py?raw";
 import divisibleBy3 from "./divisible-by-3.py?raw";
 import doubling from "./doubling.py?raw";
@@ -189,21 +188,6 @@ export const examples: Example[] = [
       "Turn number n is left or right depending on n in binary: find its lowest 1, and look at the bit just above it.",
       "The step number is kept as 9 bits, b0 to b8, that count up like an odometer. Working it out from a plain number would take 8 million moves instead of 47 thousand.",
       "The king walks all 512 segments in one unbroken path, and never goes over the same stretch twice.",
-    ],
-  },
-  {
-    id: "busy-beaver",
-    title: "Busy beaver",
-    summary: "A Turing machine runs inside the chess machine and writes six ones.",
-    source: busyBeaver,
-    views: both,
-    opens: "machine",
-    visual: "beaver",
-    explain: [
-      "A Turing machine reads and writes 0s and 1s on a tape. The busy beaver is the one that writes the most 1s before stopping, for its number of states.",
-      "This is a 3-state champion. It runs 14 steps and leaves 6 ones.",
-      "The tape is an array of 13 cells, and head is the cell being read. In the Machine view each cell is its own tower of queens.",
-      "So a Turing machine runs on a counter machine, which runs on chess.",
     ],
   },
 ];

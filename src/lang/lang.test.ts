@@ -43,7 +43,6 @@ describe("examples", () => {
     pi: { r: 20, inside: 316, x: 4, y: 20, gap: -40 },
     "six-queens": { done: 1, a: 2, b: 4, c: 6, d: 1, e: 3, f: 5 },
     "dragon-curve": { x: 32, y: 32, dx: -1, dy: 0, b0: 1, b1: 1, b2: 1, b3: 1, b4: 1, b5: 1, b6: 1, b7: 1, b8: 1, more: 0, turn: 0, t: 0 },
-    "busy-beaver": { head: 8, steps: 14, state: 0, bit: 1, go: 1, ones: 6, i: 12, ...Object.fromEntries([0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0].map((v, k) => [`tape[${k}]`, v])) },
   };
 
   for (const example of examples) {
@@ -220,7 +219,7 @@ describe("random programs match the reference interpreter", () => {
 });
 
 describe("unsigned code for the machine view", () => {
-  it.each(examples.filter((e) => !["circle", "dragon-curve", "pi", "busy-beaver"].includes(e.id)).map((e) => [e.id, e.source]))("%s ends the same", (_, source) => {
+  it.each(examples.filter((e) => !["circle", "dragon-curve", "pi"].includes(e.id)).map((e) => [e.id, e.source]))("%s ends the same", (_, source) => {
     const signed = run(compile(source));
     const program = compile(source, { shadows: false, unsigned: true });
     expect(program.instrs.some((i) => i.op === "jneg")).toBe(false);
