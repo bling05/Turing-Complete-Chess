@@ -71,7 +71,9 @@ export default function Viewer({
   onLine,
 }: Props) {
   const timeline = useMemo(() => new Timeline(program), [program]);
-  const [ply, setPly] = useState(0);
+  const [requestedPly, setPly] = useState(0);
+  // A new program can render once before the reset below, with a move number past its end.
+  const ply = Math.min(requestedPly, timeline.moves.length);
   const [playing, setPlaying] = useState(autoplay);
   const [speed, setSpeed] = useState(initialSpeed);
   const [generated, setGenerated] = useState(0);
