@@ -4,6 +4,8 @@ import { isLegal, legalMoves, status } from "../chess/rules";
 // Squares per unit of a plotted variable.
 export const UNIT = 2;
 
+// The White king and the knight lanes sit below and left of `anchor`, which is
+// below and left of everywhere the king goes, so no rook line ever crosses them.
 const WHITE_KING = { x: -9, y: -30 };
 const ROOK: Piece = { color: "w", kind: "r" };
 const KNIGHT: Piece = { color: "w", kind: "n" };
@@ -21,8 +23,11 @@ const REST = [
 ];
 
 // Extra variables are White knights hopping down lanes far from the king.
-export function laneSquare(lane: number, value: number): Square {
-  return { x: -12 - 4 * lane + (value % 2), y: -12 - 2 * value };
+// Values below zero use a second track just to the right of the first.
+export function laneSquare(lane: number, value: number, anchor: Square = { x: 0, y: 0 }): Square {
+  const x = anchor.x - 12 - 4 * lane;
+  if (value >= 0) return { x: x + (value % 2), y: anchor.y - 12 - 2 * value };
+  return { x: x + 2 + ((1 - value) % 2), y: anchor.y - 11 + 2 * value };
 }
 
 export type Step = "right" | "left" | "up" | "down";
@@ -39,16 +44,19 @@ export class Stage {
   readonly moves: Move[] = [];
   // Left square of the pocket the king rests in.
   pocket: Square = { x: 0, y: 0 };
+  private home: Square;
 
   constructor(
     lanes: number,
     private verify = false,
+    private anchor: Square = { x: 0, y: 0 },
   ) {
-    this.board.set(WHITE_KING.x, WHITE_KING.y, { color: "w", kind: "k" });
+    this.home = { x: anchor.x + WHITE_KING.x, y: anchor.y + WHITE_KING.y };
+    this.board.set(this.home.x, this.home.y, { color: "w", kind: "k" });
     this.board.set(0, 0, { color: "b", kind: "k" });
     for (const { x, y } of REST) this.board.set(x, y, ROOK);
     for (let lane = 0; lane < lanes; lane++) {
-      const { x, y } = laneSquare(lane, 0);
+      const { x, y } = laneSquare(lane, 0, anchor);
       this.board.set(x, y, KNIGHT);
     }
   }
@@ -84,7 +92,7 @@ export class Stage {
   // White makes a harmless king move, and Black steps to `to`.
   private tempo(to = this.otherPocketSquare()) {
     const king = this.board.kings.w!;
-    this.white(king, same(king, WHITE_KING) ? { x: king.x, y: king.y - 1 } : WHITE_KING);
+    this.white(king, same(king, this.home) ? { x: king.x, y: king.y - 1 } : this.home);
     this.black(to);
   }
 
@@ -132,7 +140,7 @@ export class Stage {
   }
 
   moveKnight(lane: number, from: number, to: number) {
-    this.white(laneSquare(lane, from), laneSquare(lane, to));
+    this.white(laneSquare(lane, from, this.anchor), laneSquare(lane, to, this.anchor));
     this.black(this.otherPocketSquare());
   }
 

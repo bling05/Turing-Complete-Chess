@@ -54,7 +54,13 @@ describe("language", () => {
     ["x = 7 // 2", { x: 3 }],
     ["x = 7 / 2", { x: 3 }],
     ["x = 7 % 3", { x: 1 }],
-    ["x = 3 - 8", { x: 0 }],
+    ["x = 3 - 8", { x: -5 }],
+    ["x = -3\ny = -x * 2", { x: -3, y: 6 }],
+    ["x = 4\nx -= 9", { x: -5 }],
+    ["x = -7\na = x // 2\nb = x % 2", { x: -7, a: -4, b: 1 }],
+    ["x = -3\ny = 4\nz = x * y\nw = y * x\nv = x * x", { x: -3, y: 4, z: -12, w: -12, v: 9 }],
+    ["x = -2\na = x < 0\nb = x > -3\nc = x == -2", { x: -2, a: 1, b: 1, c: 1 }],
+    ["n = -2\ns = 0\nfor i in range(n):\n    s += 1", { n: -2, s: 0, i: 0 }],
     ["n = 10\nx = n - 3 * 2", { n: 10, x: 4 }],
     ["n = 10\nx = n % 4 + n // 4", { n: 10, x: 4 }],
     ["n = 5\nn = n * 3 + n", { n: 20 }],
@@ -80,9 +86,8 @@ describe("language", () => {
 describe("errors", () => {
   it.each([
     ["x = 1.5", 1, "only whole numbers"],
-    ["x = -3", 1, "negative numbers"],
     ["y = x + 1", 1, "x is used before"],
-    ["x = 1\ny = x * x", 2, "multiply by a fixed number"],
+    ["x = 1\ny = x // -2", 2, "positive number"],
     ["x = 1\ny = 3 // x", 2, "divide by a fixed number"],
     ["x = 4 // 0", 1, "divide by zero"],
     ["print(1)", 1, "print isn't needed"],
@@ -106,7 +111,7 @@ describe("random programs match the reference interpreter", () => {
   const vars = ["x", "y", "z"];
 
   const expr: fc.Memo<string> = fc.memo((depth) => {
-    const leaf = fc.oneof(fc.integer({ min: 0, max: 9 }).map(String), fc.constantFrom(...vars));
+    const leaf = fc.oneof(fc.integer({ min: -9, max: 9 }).map(String), fc.constantFrom(...vars));
     if (depth <= 1) return leaf;
     const sub = expr(depth - 1);
     const small = fc.integer({ min: 1, max: 4 });
@@ -114,6 +119,8 @@ describe("random programs match the reference interpreter", () => {
       leaf,
       fc.tuple(sub, fc.constantFrom("+", "-", "==", "!=", "<", "<=", ">", ">=", "and", "or"), sub).map(([a, op, b]) => `(${a} ${op} ${b})`),
       fc.tuple(small, sub).map(([c, a]) => `(${c} * ${a})`),
+      fc.tuple(sub, sub).map(([a, b]) => `(${a} * ${b})`),
+      sub.map((a) => `(-${a})`),
       fc.tuple(sub, fc.constantFrom("//", "%"), small).map(([a, op, c]) => `(${a} ${op} ${c})`),
       sub.map((a) => `(not ${a})`),
     );
@@ -136,7 +143,7 @@ describe("random programs match the reference interpreter", () => {
   });
 
   const program = fc
-    .tuple(fc.integer({ min: 0, max: 6 }), fc.integer({ min: 0, max: 6 }), fc.integer({ min: 0, max: 6 }), block(3))
+    .tuple(fc.integer({ min: -6, max: 6 }), fc.integer({ min: -6, max: 6 }), fc.integer({ min: -6, max: 6 }), block(3))
     .map(([x, y, z, body]) => [`x = ${x}`, `y = ${y}`, `z = ${z}`, ...body].join("\n"));
 
   it("agree on every variable", () => {
@@ -148,7 +155,7 @@ describe("random programs match the reference interpreter", () => {
         } catch {
           return true;
         }
-        if (Object.values(expected).some((v) => v > 5_000)) return true;
+        if (Object.values(expected).some((v) => Math.abs(v) > 5_000)) return true;
         const compiled = compile(source);
         const state = run(compiled, 5_000_000);
         if (!state.halted) return true;

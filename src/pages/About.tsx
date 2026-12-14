@@ -19,7 +19,7 @@ export default function About() {
         exactly one legal move, which slides the king to its next square.
       </p>
       <p>
-        Moving the pocket one step changes a number by one. Checking whether a number is zero is just looking at where
+        Moving the pocket one step changes a number by one. Checking whether a number is zero or negative is just looking at where
         the king is. That is enough to run any counter-machine program, which is a known Turing complete model.
       </p>
 
@@ -32,8 +32,8 @@ export default function About() {
       <h2>The language</h2>
       <p>
         Programs use a small part of Python: whole numbers, <code>=</code>, <code>+=</code>, <code>-=</code>,{" "}
-        <code>while</code>, <code>if</code>, <code>for i in range(n)</code>, and arithmetic. Numbers can't go below
-        zero, so <code>3 - 5</code> is <code>0</code>. Use <code>plot(x, y)</code> to choose which two variables the
+        <code>while</code>, <code>if</code>, <code>for i in range(n)</code>, and arithmetic. Numbers can be negative.
+        Division only works by a fixed number, like <code>n // 2</code>. Use <code>plot(x, y)</code> to choose which two variables the
         king draws.
       </p>
 

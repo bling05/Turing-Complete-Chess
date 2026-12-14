@@ -1,5 +1,22 @@
 import { initialState, step, type MachineState, type Program } from "../lang/machine";
-import { Stage } from "./stage";
+import { Stage, UNIT } from "./stage";
+
+const PROBE_STEPS = 5_000_000;
+
+// The lowest values the plotted variables reach, found by running the program
+// once without the board.
+function lowest(program: Program) {
+  const state = initialState(program);
+  const [xName, yName] = program.plot;
+  let x = 0;
+  let y = 0;
+  while (!state.halted && state.steps < PROBE_STEPS) {
+    step(program, state);
+    x = Math.min(x, state.regs[xName] ?? 0);
+    y = Math.min(y, state.regs[yName] ?? 0);
+  }
+  return { x: x * UNIT, y: y * UNIT };
+}
 
 // Runs a compiled program one instruction at a time, playing the chess moves
 // for each one on a Stage.
@@ -17,7 +34,7 @@ export class Run {
     this.machine = initialState(program);
     const markers = [...program.vars, ...program.temps].filter((reg) => !program.plot.includes(reg));
     markers.forEach((reg, lane) => this.lanes.set(reg, lane));
-    this.stage = new Stage(markers.length, verify);
+    this.stage = new Stage(markers.length, verify, lowest(program));
   }
 
   get done() {
@@ -27,7 +44,7 @@ export class Run {
   next() {
     if (this.machine.halted) return;
     const instr = this.program.instrs[this.machine.pc];
-    const reg = "reg" in instr && instr.op !== "jz" ? instr.reg : undefined;
+    const reg = instr.op === "inc" || instr.op === "dec" ? instr.reg : undefined;
     const before = reg === undefined ? 0 : this.machine.regs[reg];
     step(this.program, this.machine);
 

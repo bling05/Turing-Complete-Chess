@@ -6,7 +6,7 @@ import { parse } from "./parser";
 type Label = { pos: number };
 type Draft =
   | { op: "inc" | "dec"; reg: string; line: number }
-  | { op: "jz"; reg: string; target: Label; line: number }
+  | { op: "jz" | "jneg"; reg: string; target: Label; line: number }
   | { op: "jmp"; target: Label; line: number }
   | { op: "halt"; line: number };
 type Outcome = "lt" | "eq" | "gt";
@@ -86,19 +86,17 @@ export function compile(source: string): Program {
   };
   const readable = (reg: string) => (plotted.has(reg) ? shadow(reg) : reg);
   const jz = (reg: string, target: Label) => code.push({ op: "jz", reg: readable(reg), target, line });
-
-  function dec(reg: string) {
-    code.push({ op: "dec", reg, line });
-    if (plotted.has(reg)) code.push({ op: "dec", reg: shadow(reg), line });
-  }
+  const jneg = (reg: string, target: Label) => code.push({ op: "jneg", reg: readable(reg), target, line });
   const jmp = (target: Label) => code.push({ op: "jmp", target, line });
 
-  function inc(reg: string, times = 1) {
-    if (times > MAX_CONSTANT) throw new LangError(line, "numbers above 100,000 aren't supported");
-    for (let i = 0; i < times; i++) {
-      code.push({ op: "inc", reg, line });
-      if (plotted.has(reg)) code.push({ op: "inc", reg: shadow(reg), line });
-    }
+  function once(op: "inc" | "dec", reg: string) {
+    code.push({ op, reg, line });
+    if (plotted.has(reg)) code.push({ op, reg: shadow(reg), line });
+  }
+
+  function add(reg: string, k: number) {
+    if (Math.abs(k) > MAX_CONSTANT) throw new LangError(line, "numbers above 100,000 aren't supported");
+    for (let i = 0; i < Math.abs(k); i++) once(k > 0 ? "inc" : "dec", reg);
     if (code.length > MAX_INSTRUCTIONS) throw new LangError(line, "the program is too big");
   }
 
@@ -129,40 +127,56 @@ export function compile(source: string): Program {
     }
   }
 
-  // Empties src, adding it k times into each target.
-  function drain(src: string, targets: [string, number][]) {
+  // Counts src down (or up) to zero, running `each` once per unit with the sign of src.
+  function countDown(src: string, each: (sign: number) => void) {
     const top = label();
+    const negative = label();
     const end = label();
     mark(top);
     jz(src, end);
-    dec(src);
-    for (const [reg, k] of targets) inc(reg, k);
+    jneg(src, negative);
+    once("dec", src);
+    each(1);
+    jmp(top);
+    mark(negative);
+    once("inc", src);
+    each(-1);
     jmp(top);
     mark(end);
   }
 
+  // Empties src, adding it k times into each target.
+  const drain = (src: string, targets: [string, number][]) => countDown(src, (sign) => targets.forEach(([reg, k]) => add(reg, sign * k)));
+
   const clear = (reg: string) => drain(reg, []);
+
+  // dst += k * src, leaving src as it was.
+  function copyInto(src: string, dst: string, k: number) {
+    const t = alloc();
+    drain(src, [[dst, k], [t, 1]]);
+    drain(t, [[src, 1]]);
+    release(t);
+  }
 
   // dst += k * e. The caller makes sure e doesn't read dst.
   function addInto(e: Expr, dst: string, k = 1) {
     const c = constValue(e);
-    if (c !== undefined) return inc(dst, c * k);
-    if (e.kind === "var") {
-      const t = alloc();
-      drain(readable(e.name), [[dst, k], [t, 1]]);
-      drain(t, [[readable(e.name), 1]]);
-      return release(t);
-    }
-    if (e.kind === "arith" && e.op === "+") {
+    if (c !== undefined) return add(dst, c * k);
+    if (e.kind === "var") return copyInto(readable(e.name), dst, k);
+    if (e.kind === "arith" && (e.op === "+" || e.op === "-")) {
       addInto(e.left, dst, k);
-      return addInto(e.right, dst, k);
+      return addInto(e.right, dst, e.op === "+" ? k : -k);
     }
     if (e.kind === "arith" && e.op === "*") {
       const left = constValue(e.left);
       const right = constValue(e.right);
       if (right !== undefined) return addInto(e.left, dst, k * right);
       if (left !== undefined) return addInto(e.right, dst, k * left);
-      throw new LangError(e.line, "can only multiply by a fixed number, like 3 * n");
+      const t = evaluate(e.left);
+      const u = evaluate(e.right);
+      countDown(t, (sign) => copyInto(u, dst, sign * k));
+      clear(u);
+      return release(t, u);
     }
     const t = evaluate(e);
     drain(t, [[dst, k]]);
@@ -171,22 +185,10 @@ export function compile(source: string): Program {
 
   // Returns a fresh temp holding the value of e.
   function evaluate(e: Expr): string {
-    if (constValue(e) !== undefined) {
-      const t = alloc();
-      addInto(e, t);
-      return t;
-    }
-
     switch (e.kind) {
-      case "arith": {
-        if (e.op === "-") {
-          const t = evaluate(e.left);
-          subtract(t, e.right);
-          return t;
-        }
-        if (e.op === "//" || e.op === "%") return divide(e.left, e.right, e.op, e.line);
+      case "arith":
+        if ((e.op === "//" || e.op === "%") && constValue(e) === undefined) return divide(e.left, e.right, e.op, e.line);
         break;
-      }
       case "and":
       case "or": {
         const t = evaluate(e.left);
@@ -211,7 +213,7 @@ export function compile(source: string): Program {
         const no = label();
         branch(e, yes, no);
         mark(yes);
-        inc(t);
+        add(t, 1);
         mark(no);
         return t;
       }
@@ -222,45 +224,35 @@ export function compile(source: string): Program {
     return t;
   }
 
-  // t -= e, stopping at 0.
-  function subtract(t: string, e: Expr) {
-    const c = constValue(e);
-    if (c !== undefined) {
-      if (c > MAX_CONSTANT) throw new LangError(line, "numbers above 100,000 aren't supported");
-      for (let i = 0; i < c; i++) dec(t);
-      return;
-    }
-    const u = evaluate(e);
-    const top = label();
-    const end = label();
-    mark(top);
-    jz(u, end);
-    dec(u);
-    dec(t);
-    jmp(top);
-    mark(end);
-    release(u);
-  }
-
+  // Rounds down like Python, so -7 // 2 is -4 and -7 % 2 is 1.
   function divide(left: Expr, right: Expr, op: "//" | "%", at: number): string {
     const c = constValue(right);
     if (c === undefined) throw new LangError(at, "can only divide by a fixed number, like n // 2");
     if (c === 0) throw new LangError(at, "can't divide by zero");
+    if (c < 0) throw new LangError(at, "can only divide by a positive number");
     const u = evaluate(left);
     const t = alloc();
+    const raise = label();
     const top = label();
     const end = label();
     const remainders = Array.from({ length: c }, label);
+    const lift = label();
+    jmp(lift);
+    mark(raise);
+    add(u, c);
+    if (op === "//") add(t, -1);
+    mark(lift);
+    jneg(u, raise);
     mark(top);
     for (const remainder of remainders) {
       jz(u, remainder);
-      dec(u);
+      once("dec", u);
     }
-    if (op === "//") inc(t);
+    if (op === "//") add(t, 1);
     jmp(top);
     remainders.forEach((remainder, i) => {
       mark(remainder);
-      if (op === "%") inc(t, i);
+      if (op === "%") add(t, i);
       jmp(end);
     });
     mark(end);
@@ -289,39 +281,23 @@ export function compile(source: string): Program {
 
     if (right === 0 && e.left.kind === "var") {
       jz(e.left.name, target("eq"));
+      jneg(e.left.name, target("lt"));
       return jmp(target("gt"));
     }
 
-    const t = evaluate(e.left);
-    if (right !== undefined) {
-      for (let i = 0; i < right; i++) {
-        jz(t, target("lt"));
-        dec(t);
-      }
-      jz(t, target("eq"));
-      clear(t);
-      jmp(target("gt"));
-      return release(t);
-    }
-
-    const u = evaluate(e.right);
-    const top = label();
-    const leftDone = label();
-    const rightDone = label();
-    mark(top);
-    jz(t, leftDone);
-    jz(u, rightDone);
-    dec(t);
-    dec(u);
-    jmp(top);
-    mark(leftDone);
-    jz(u, target("eq"));
-    clear(u);
-    jmp(target("lt"));
-    mark(rightDone);
+    // Compares left - right with zero.
+    const t = alloc();
+    const below = label();
+    addInto(e.left, t);
+    addInto(e.right, t, -1);
+    jz(t, target("eq"));
+    jneg(t, below);
     clear(t);
     jmp(target("gt"));
-    release(t, u);
+    mark(below);
+    clear(t);
+    jmp(target("lt"));
+    release(t);
   }
 
   function assign(name: string, op: "=" | "+=" | "-=", value: Expr) {
@@ -329,16 +305,16 @@ export function compile(source: string): Program {
     checkUses(value);
     if (op !== "=") use(name, line);
 
-    if (op === "-=") return subtract(name, value);
+    const k = op === "-=" ? -1 : 1;
     if (mentions(value, name)) {
       const t = evaluate(value);
       if (op === "=") clear(name);
-      drain(t, [[name, 1]]);
+      drain(t, [[name, k]]);
       return release(t);
     }
     if (op === "=") clear(name);
     define(name);
-    addInto(value, name);
+    addInto(value, name, k);
   }
 
   function block(stmts: Stmt[]) {
@@ -384,17 +360,21 @@ export function compile(source: string): Program {
         clear(stmt.name);
         define(stmt.name);
         const top = label();
+        const skip = label();
         const end = label();
+        jneg(count, skip);
         mark(top);
         jz(count, end);
-        dec(count);
+        once("dec", count);
         loopVars.add(stmt.name);
         block(stmt.body);
         loopVars.delete(stmt.name);
         line = stmt.line;
         jz(count, end);
-        inc(stmt.name);
+        add(stmt.name, 1);
         jmp(top);
+        mark(skip);
+        clear(count);
         mark(end);
         return release(count);
       }

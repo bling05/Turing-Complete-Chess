@@ -276,12 +276,12 @@ export default function BoardView(props: Props) {
         ctx.fillStyle = "#bababa";
         ctx.textBaseline = "middle";
         ctx.textAlign = "center";
-        for (let v = Math.max(firstX, 0); v * graph.unit <= maxX + graph.unit; v += step) {
+        for (let v = firstX; v * graph.unit <= maxX + graph.unit; v += step) {
           const x = lineX(v);
           if (x > 44 && x < width - 60) ctx.fillText(v.toLocaleString("en-US"), x, height - 10);
         }
         ctx.textAlign = "right";
-        for (let v = Math.max(firstY, 0); v * graph.unit <= maxY + graph.unit; v += step) {
+        for (let v = firstY; v * graph.unit <= maxY + graph.unit; v += step) {
           const y = lineY(v);
           if (y > 24 && y < height - 28) ctx.fillText(v.toLocaleString("en-US"), 36, y);
         }

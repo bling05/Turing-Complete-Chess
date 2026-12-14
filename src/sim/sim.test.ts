@@ -20,10 +20,10 @@ describe("stage", () => {
   );
 
   it("knights hop one knight move per step", () => {
-    for (let v = 0; v < 5; v++) {
+    for (let v = -5; v < 5; v++) {
       const a = laneSquare(3, v);
       const b = laneSquare(3, v + 1);
-      expect([Math.abs(a.x - b.x), Math.abs(a.y - b.y)]).toEqual([1, 2]);
+      expect(Math.abs(a.x - b.x) * Math.abs(a.y - b.y)).toBe(2);
     }
   });
 });
@@ -47,6 +47,18 @@ describe("programs on the board", () => {
       expect(status(run.stage.board, "b")).toBe("checkmate");
     });
   }
+
+  it.each([
+    "x = 2\ny = 1\nplot(x, y)\nx -= 5\ny -= 3\nz = x * y\nx += z",
+    "x = 0\ny = 0\nk = -3\nplot(x, y)\nwhile k < 0:\n    k += 1\n    x -= 1\n    y = x // 2",
+  ])("goes below zero: %s", (source) => {
+    const { program, run } = play(source, true);
+    const [xName, yName] = program.plot;
+    const king = run.stage.board.kings.b!;
+    expect(Math.floor(king.x / UNIT)).toBe(run.machine.regs[xName]);
+    expect(Math.floor(king.y / UNIT)).toBe(run.machine.regs[yName]);
+    expect(status(run.stage.board, "b")).toBe("checkmate");
+  });
 
   it("never moves the king just to read a plotted variable", () => {
     const program = compile(examples.find((e) => e.id === "golden-ratio")!.source);

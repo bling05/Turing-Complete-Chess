@@ -218,7 +218,10 @@ export function parse(source: string): Stmt[] {
       expectOp(")");
       return inner;
     }
-    if (isOp("-")) fail("negative numbers aren't supported yet");
+    if (isOp("-")) {
+      next();
+      return { kind: "arith", op: "-", left: { kind: "num", value: 0, line }, right: atom(), line };
+    }
     if (token.kind === "name" && (token.value === "True" || token.value === "False")) {
       next();
       return { kind: "num", value: token.value === "True" ? 1 : 0, line };

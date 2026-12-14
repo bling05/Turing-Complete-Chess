@@ -232,6 +232,14 @@ export default function Viewer({
     maxY: Math.max(autoBounds.maxY, autoBounds.minY + MIN_FIT_SIZE),
     key: ply,
   };
+  // Largest size of each variable so far, to scale its gauge.
+  const peaks = useRef({ upTo: 0, values: [] as number[], timeline });
+  if (peaks.current.timeline !== timeline) peaks.current = { upTo: 0, values: [], timeline };
+  for (const row of timeline.values.slice(peaks.current.upTo)) {
+    row.forEach((v, i) => (peaks.current.values[i] = Math.max(peaks.current.values[i] ?? 1, Math.abs(v))));
+  }
+  peaks.current.upTo = timeline.values.length;
+
   const namedValues = Object.fromEntries(program.vars.map((name, i) => [name, values[i]]));
 
   const rawLines = useMemo(() => (showRaw ? formatProgram(program) : []), [program, showRaw]);
@@ -333,7 +341,17 @@ export default function Viewer({
                   <tr key={name} className={axis >= 0 ? "plotted" : ""}>
                     <td>{name}</td>
                     <td>{format(values[i])}</td>
-                    <td className="muted">{axis === 0 ? "king column ÷ " + UNIT : axis === 1 ? "king row ÷ " + UNIT : "knight"}</td>
+                    <td className="muted">
+                      {axis === 0 ? (
+                        "king column ÷ " + UNIT
+                      ) : axis === 1 ? (
+                        "king row ÷ " + UNIT
+                      ) : (
+                        <span className="gauge" title="knight lane">
+                          <span style={{ width: `${(100 * Math.abs(values[i])) / peaks.current.values[i]}%` }} />
+                        </span>
+                      )}
+                    </td>
                   </tr>
                 );
               })}

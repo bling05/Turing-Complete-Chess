@@ -1,6 +1,6 @@
 export type Instr =
   | { op: "inc" | "dec"; reg: string; line: number }
-  | { op: "jz"; reg: string; target: number; line: number }
+  | { op: "jz" | "jneg"; reg: string; target: number; line: number }
   | { op: "jmp"; target: number; line: number }
   | { op: "halt"; line: number };
 
@@ -34,11 +34,14 @@ export function step(program: Program, state: MachineState) {
       state.pc++;
       break;
     case "dec":
-      if (state.regs[instr.reg] > 0) state.regs[instr.reg]--;
+      state.regs[instr.reg]--;
       state.pc++;
       break;
     case "jz":
       state.pc = state.regs[instr.reg] === 0 ? instr.target : state.pc + 1;
+      break;
+    case "jneg":
+      state.pc = state.regs[instr.reg] < 0 ? instr.target : state.pc + 1;
       break;
     case "jmp":
       state.pc = instr.target;

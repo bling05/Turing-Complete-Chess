@@ -38,7 +38,7 @@ export function interpret(source: string, maxSteps = 1_000_000): Record<string, 
           const v = value(stmt.value);
           if (stmt.op === "=") vars[stmt.name] = v;
           else if (stmt.op === "+=") vars[stmt.name] += v;
-          else vars[stmt.name] = Math.max(vars[stmt.name] - v, 0);
+          else vars[stmt.name] -= v;
           break;
         }
         case "while":

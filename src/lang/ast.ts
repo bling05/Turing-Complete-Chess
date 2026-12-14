@@ -17,18 +17,23 @@ export type Stmt =
   | { kind: "plot"; names: string[]; line: number }
   | { kind: "pass"; line: number };
 
+// Adding 0 turns -0 into 0.
 export function applyArith(op: ArithOp, a: number, b: number): number {
+  return arith(op, a, b) + 0;
+}
+
+function arith(op: ArithOp, a: number, b: number): number {
   switch (op) {
     case "+":
       return a + b;
     case "-":
-      return Math.max(a - b, 0);
+      return a - b;
     case "*":
       return a * b;
     case "//":
       return Math.floor(a / b);
     case "%":
-      return a % b;
+      return a - b * Math.floor(a / b);
   }
 }
 

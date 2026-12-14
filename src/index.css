@@ -505,6 +505,22 @@ main.full {
   color: var(--bad);
 }
 
+.gauge {
+  display: inline-block;
+  width: 7rem;
+  height: 0.5rem;
+  border-radius: 4px;
+  background: var(--surface-2);
+  overflow: hidden;
+  vertical-align: middle;
+}
+
+.gauge span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
 .raw {
   max-height: 14rem;
   overflow-y: auto;
