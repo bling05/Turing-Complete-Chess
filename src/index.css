@@ -342,6 +342,41 @@ main.full {
   margin-top: 0;
 }
 
+.guide {
+  margin-bottom: 0.6rem;
+  font-size: 0.85rem;
+}
+
+.guide summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.guide table {
+  margin-top: 0.4rem;
+  border-collapse: collapse;
+}
+
+.guide td {
+  padding: 0.2rem 0.6rem 0.2rem 0;
+  vertical-align: top;
+}
+
+.guide td:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.8rem;
+  min-width: 11rem;
+}
+
+.guide td:last-child {
+  font-family: "Noto Sans", system-ui, sans-serif;
+}
+
+.guide p {
+  margin: 0.4rem 0 0;
+}
+
 .code-editor {
   flex: 1;
   min-height: 18rem;

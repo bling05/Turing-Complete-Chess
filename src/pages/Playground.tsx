@@ -7,6 +7,7 @@ import { isRaw, parseRaw } from "../lang/raw";
 import { machineProgram } from "../sim/machineRun";
 import type { View } from "../sim/timeline";
 import CodeEditor from "../ui/CodeEditor";
+import LanguageGuide from "../ui/LanguageGuide";
 import ExampleHelp from "../ui/ExampleHelp";
 import Viewer from "../ui/Viewer";
 
@@ -114,6 +115,7 @@ export default function Playground() {
             <input type="checkbox" checked={showRaw} onChange={(e) => setShowRaw(e.target.checked)} /> Raw instructions
           </label>
         </div>
+        <LanguageGuide />
         <CodeEditor
           value={source}
           onChange={setSource}
