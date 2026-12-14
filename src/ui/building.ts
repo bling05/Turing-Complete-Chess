@@ -11,6 +11,7 @@ const TRAVEL = 0.75;
 const SQUASH_MS = 150;
 const SETTLE_MS = 350;
 const THUD_REACH = 14;
+const SHAKE_MS = 150;
 const SHIFT_MS = 500;
 const SHIFT_STAGGER_MS = 40;
 const TOWER_STAGGER_MS = 150;
@@ -287,12 +288,11 @@ export function bounceAt({ thuds, start }: Build, { x, y }: Square, now: number)
   return lift;
 }
 
-// How far the view shakes, from 1 down to 0 after each thud.
+// How far the view shakes, from 1 down to 0. Only the last thud shakes it, or
+// a board with many queens would never hold still.
 export function shakeAt({ thuds, start }: Build, now: number) {
-  return thuds.reduce((most, { time }) => {
-    const since = now - start - time;
-    return since < 0 || since > 180 ? most : Math.max(most, 1 - since / 180);
-  }, 0);
+  const since = now - start - Math.max(...thuds.map(({ time }) => time));
+  return since < 0 || since > SHAKE_MS ? 0 : 1 - since / SHAKE_MS;
 }
 
 // The size of a square as it pops in, a little too big before it settles.

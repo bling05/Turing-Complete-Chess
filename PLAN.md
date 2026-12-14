@@ -446,7 +446,7 @@ Meant to feel like the builds in the LEGO movies: quick, snappy and heavy.
 - Both views, with a checkbox in Layers. On by default, off for people who ask their device for less motion.
 - **A newly loaded program is assembled from nothing.** The squares pop in from the middle, then the pieces arrive. An edit where most towers are new, like a paste, does the same.
 - **Pieces arrive by their own moves.** Knights hop in from both sides, the queen takes a random route through open squares, pawns march up their files, and rooks, bishops and kings make their own moves. Every stop is an empty square in the final position.
-- **Weight:** pieces pull back, shoot forward, stop dead and squash. A queen arrives last and slams down, which shakes the view, kicks up dust and bounces her tower.
+- **Weight:** pieces pull back, shoot forward, stop dead and squash. A queen arrives last and slams down, which kicks up dust and bounces her tower. Only the last queen shakes the view, and only slightly.
 - **Small edits in the Machine view move only what changed.** Towers are matched by variable name. Leftovers are paired in order, so renaming a variable keeps its tower. Matched towers slide over and stretch or shrink from the top.
 - Assembling takes about three seconds, an edit under two. Run waits for it; Play and seeking skip it.
 

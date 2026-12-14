@@ -61,7 +61,7 @@ const CLICK_SLOP = 6;
 const FOLLOW_PAUSE_MS = 3000;
 const TICK_GAP = 56;
 const LAST_MOVE = "rgba(155, 199, 0, 0.41)";
-const SHAKE_PIXELS = 5;
+const SHAKE_PIXELS = 1.5;
 const DUST_MS = 320;
 
 // The zoom slider's position, 0 to 1000, for a scale.
