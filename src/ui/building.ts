@@ -1,25 +1,105 @@
-import type { Board, Piece, Placed, Square } from "../chess/board";
+import type { Board, Kind, Piece, Placed, Square } from "../chess/board";
 import type { MachineRun } from "../sim/machineRun";
 import { stationX } from "../sim/machineStage";
 
-const MOVE_MS = 450;
-const TOWER_STAGGER_MS = 300;
-const PIECE_STAGGER_MS = 150;
-export const BUILD_MS = MOVE_MS + TOWER_STAGGER_MS + PIECE_STAGGER_MS;
-const DROP = 8;
+// How long the squares take to pop in, spreading out from the king.
+const TILE_MS = 260;
+const TILE_SPREAD_MS = 22;
+const TILES_FIRST_MS = 350;
+// The share of each move spent moving. The rest is a short stop, so landings have weight.
+const TRAVEL = 0.75;
+const SQUASH_MS = 150;
+const SETTLE_MS = 350;
+const THUD_REACH = 14;
+const SHIFT_MS = 500;
+const SHIFT_STAGGER_MS = 40;
+const TOWER_STAGGER_MS = 150;
+const STAGGERED_TOWERS = 6;
+// New towers wait for the others to make room.
+const GAP_MS = 300;
 const TOWER_BOTTOM = 2;
-const MAX_LANDINGS = 6;
+const MARCH = 8;
+// Pawns at the front of a file set off first.
+const PAWN_GAP_MS = 24;
+const FRONT_ROW = 18;
+const MAX_STEPS = 10;
+const MAX_SLIDE = 12;
+const LANDING_GAP_MS = 110;
+const MAX_LANDINGS = 24;
 
-type Mover = { piece: Piece; from: Square; to: Square; delay: number; fade?: "in" | "out" };
+type Direction = [dx: number, dy: number];
+const STRAIGHT: Direction[] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const DIAGONAL: Direction[] = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
+const JUMPS: Direction[] = [[1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, -1], [-2, 1], [-1, 2]];
+const SLIDES: Partial<Record<Kind, Direction[]>> = { q: [...STRAIGHT, ...DIAGONAL], r: STRAIGHT, b: DIAGONAL };
+
+// How each piece comes in: how many moves, how long each takes, and how long
+// it waits for the pieces before it.
+const ENTRANCE: Record<Kind, { moves: number; ms: number; wait: number }> = {
+  p: { moves: MARCH, ms: 85, wait: 0 },
+  r: { moves: 2, ms: 300, wait: 100 },
+  b: { moves: 2, ms: 320, wait: 500 },
+  n: { moves: 4, ms: 210, wait: 250 },
+  k: { moves: 5, ms: 170, wait: 300 },
+  q: { moves: 3, ms: 270, wait: 650 },
+};
+
+// `path` is every square the piece stops on, from first to last.
+export type Mover = { piece: Piece; path: Square[]; delay: number; ms: number; fade?: "in" | "out" };
 // The pieces that move when one starting position replaces another. `settled`
-// is where they end up, so those squares stay empty until then. `landings`
-// are the times that pieces touch down, for sound.
-export type Build = { start: number; end: number; movers: Mover[]; settled: Set<string>; landings: number[] };
+// is where they end up, so those squares stay empty until then. `thuds` are
+// queens slamming home, which shake what's around them. `tiles` pops the
+// board's squares in first. Times are milliseconds after `start`.
+export type Thud = Square & { time: number };
+export type Build = { start: number; end: number; movers: Mover[]; settled: Set<string>; landings: number[]; thuds: Thud[]; tiles: boolean };
 export type Position = { run: MachineRun; board: Board };
 
 const at = (x: number, y: number) => `${x},${y}`;
 const order = (a: Square, b: Square) => a.x - b.x || a.y - b.y;
-const ofKind = (pieces: Placed[], kind: Piece["kind"]) => pieces.filter((p) => p.piece.kind === kind).sort(order);
+const ofKind = (pieces: Placed[], kind: Kind) => pieces.filter((p) => p.piece.kind === kind).sort(order);
+const pick = <T>(list: T[]): T | undefined => list[Math.floor(Math.random() * list.length)];
+const distance = (a: Square, b: Square) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+
+// A random route to `target`, found backwards from it. Every leg is a move the
+// piece could make with the rest of the position in place.
+function route(board: Board, target: Square, kind: Kind, side: 1 | -1): Square[] {
+  if (kind === "p") return [{ x: target.x, y: target.y - MARCH }, target];
+  const path = [target];
+  const free = ({ x, y }: Square) => !board.get(x, y) && !path.some((p) => p.x === x && p.y === y);
+  for (let i = 0; i < ENTRANCE[kind].moves; i++) {
+    const from = path[0];
+    let options: Square[] = [];
+    if (SLIDES[kind]) {
+      for (const [dx, dy] of SLIDES[kind]) {
+        for (let n = 1; n <= MAX_SLIDE; n++) {
+          const square = { x: from.x + dx * n, y: from.y + dy * n };
+          if (!free(square)) break;
+          if (n >= 3) options.push(square);
+        }
+      }
+      const away = options.filter((s) => distance(s, target) > distance(from, target) + 2);
+      if (away.length) options = away;
+    } else {
+      const jumps = kind === "n" ? JUMPS : [...STRAIGHT, ...DIAGONAL];
+      options = jumps.map(([dx, dy]) => ({ x: from.x + dx, y: from.y + dy })).filter(free);
+      const sideways = options.filter((s) => (s.x - from.x) * side > 0);
+      if (sideways.length) options = sideways;
+    }
+    const before = pick(options);
+    if (!before) break;
+    path.unshift(before);
+  }
+  return path;
+}
+
+// Knights moving along a row zigzag there in real knight moves, unless it's far.
+function shiftPath(piece: Piece, from: Square, to: Square): Square[] {
+  const dx = to.x - from.x;
+  if (piece.kind !== "n" || from.y !== to.y || dx % 4 !== 0 || Math.abs(dx) > 16) return [from, to];
+  const path: Square[] = [];
+  for (let i = 0; i <= Math.abs(dx) / 2; i++) path.push({ x: from.x + i * 2 * Math.sign(dx), y: from.y + (i % 2) });
+  return path;
+}
 
 // Splits the pieces into towers, by station, and everything below them.
 function sortPieces({ run, board }: Position) {
@@ -41,31 +121,88 @@ function matchTowers(before: MachineRun, after: MachineRun) {
     old.delete(name(s));
     return match;
   });
+  const fresh = found.filter((match) => match === undefined).length;
   const removed = [...old.values()];
-  return { matches: found.map((match) => match ?? removed.shift()), removed };
+  return { matches: found.map((match) => match ?? removed.shift()), removed, mostlyNew: fresh > 1 && fresh > found.length / 2 };
 }
 
+const towerWait = (station: number) => TOWER_STAGGER_MS * Math.min(station, STAGGERED_TOWERS);
+
+function enter(board: Board, pieces: Placed[], delay: number): Mover[] {
+  const counts: Partial<Record<Kind, number>> = {};
+  return [...pieces].sort(order).map((p) => {
+    const { kind } = p.piece;
+    const count = (counts[kind] = (counts[kind] ?? 0) + 1);
+    const { moves, ms, wait } = ENTRANCE[kind];
+    // Two of a kind come from opposite sides, one just after the other.
+    const pair = kind === "p" ? PAWN_GAP_MS * Math.min(Math.max(FRONT_ROW - p.y, 0), FRONT_ROW) : ((count - 1) % 2) * 100;
+    const path = route(board, p, kind, count % 2 ? -1 : 1);
+    return { piece: p.piece, path, delay: delay + wait + pair, ms: kind === "p" ? moves * ms : (path.length - 1) * ms, fade: "in" };
+  });
+}
+
+function leave(board: Board, pieces: Placed[], delay: number): Mover[] {
+  return pieces.map((p, i) => {
+    const { moves, ms } = ENTRANCE[p.piece.kind];
+    // Pawns only go forwards.
+    const path = p.piece.kind === "p" ? [p, { x: p.x, y: p.y + MARCH }] : route(board, p, p.piece.kind, i % 2 ? -1 : 1).reverse();
+    return { piece: p.piece, path, delay, ms: (moves * ms) / 1.5, fade: "out" };
+  });
+}
+
+function finish(movers: Mover[], start: number, tiles = false): Build | undefined {
+  if (movers.length === 0) return undefined;
+  const pawnsFirst = (m: Mover) => (m.piece.kind === "p" ? 0 : 1);
+  const arriving = movers.filter((m) => m.fade !== "out");
+  const touchdowns = arriving
+    .filter((m) => m.piece.kind !== "p")
+    .flatMap((m) => m.path.slice(1).map((_, i) => m.delay + ((i + TRAVEL) * m.ms) / (m.path.length - 1)))
+    .sort((a, b) => a - b);
+  const landings: number[] = [];
+  for (const time of touchdowns) if (landings.length < MAX_LANDINGS && time - (landings.at(-1) ?? -Infinity) >= LANDING_GAP_MS) landings.push(time);
+  const thuds = arriving
+    .filter((m) => m.piece.kind === "q" && m.path.length > 2)
+    .map((m) => ({ ...m.path[m.path.length - 1], time: m.delay + (m.ms * (m.path.length - 2 + TRAVEL)) / (m.path.length - 1) }));
+  return {
+    start,
+    end: start + SETTLE_MS + movers.reduce((end, m) => Math.max(end, m.delay + m.ms), 0),
+    movers: movers.sort((a, b) => pawnsFirst(a) - pawnsFirst(b)),
+    settled: new Set(arriving.map((m) => m.path[m.path.length - 1]).map(({ x, y }) => at(x, y))),
+    landings,
+    thuds,
+    tiles,
+  };
+}
+
+// Brings every piece in from nothing. Pieces further right come later.
+export function assembleAnimation(board: Board, start: number, run?: MachineRun): Build | undefined {
+  if (!run) return finish(enter(board, board.pieces(), TILES_FIRST_MS), start, true);
+  const { towers, ground } = sortPieces({ run, board });
+  return finish([...enter(board, ground, TILES_FIRST_MS), ...towers.flatMap((pieces, station) => enter(board, pieces, TILES_FIRST_MS + towerWait(station)))], start, true);
+}
+
+// Turns one machine position into another, or assembles it when little is kept.
 export function buildAnimation(before: Position, after: Position, start: number): Build | undefined {
+  const { matches, removed, mostlyNew } = matchTowers(before.run, after.run);
+  if (mostlyNew) return assembleAnimation(after.board, start, after.run);
   const old = sortPieces(before);
   const next = sortPieces(after);
-  const { matches, removed } = matchTowers(before.run, after.run);
   const movers: Mover[] = [];
-  const last = Math.max(old.towers.length, next.towers.length, 2) - 1;
-  const towerDelay = (station: number) => (TOWER_STAGGER_MS * station) / last;
-  const rowDelay = (y: number) => PIECE_STAGGER_MS * Math.min(y / 20, 1);
-  const above = ({ x, y }: Square) => ({ x, y: y + DROP });
 
   const move = (piece: Piece, from: Square, to: Square, delay: number) => {
-    if (from.x !== to.x || from.y !== to.y) movers.push({ piece, from, to, delay });
+    if (from.x === to.x && from.y === to.y) return;
+    const path = shiftPath(piece, from, to);
+    movers.push({ piece, path, delay, ms: Math.max(SHIFT_MS, (path.length - 1) * 130) });
   };
 
+  let added = 0;
   next.towers.forEach((pieces, station) => {
     const match = matches[station];
-    const delay = towerDelay(station);
     if (match === undefined) {
-      for (const p of pieces) movers.push({ piece: p.piece, from: above(p), to: p, delay: delay + rowDelay(p.y), fade: "in" });
+      movers.push(...enter(after.board, pieces, GAP_MS + towerWait(added++)));
       return;
     }
+    const delay = SHIFT_STAGGER_MS * Math.min(station, STAGGERED_TOWERS);
     const shift = stationX(station - match);
     const oldPawns = ofKind(old.towers[match], "p");
     const newPawns = ofKind(pieces, "p");
@@ -77,11 +214,11 @@ export function buildAnimation(before: Position, after: Position, start: number)
     for (const p of newPawns) {
       const x = p.x - shift;
       if (oldSquares.has(at(x, p.y))) move(p.piece, { x, y: p.y }, p, delay);
-      else movers.push({ piece: p.piece, from: { x, y: oldTop }, to: p, delay, fade: "in" });
+      else movers.push({ piece: p.piece, path: [{ x, y: oldTop }, p], delay, ms: SHIFT_MS, fade: "in" });
     }
     for (const p of oldPawns) {
       const x = p.x + shift;
-      if (!newSquares.has(at(x, p.y))) movers.push({ piece: p.piece, from: p, to: { x, y: newTop }, delay, fade: "out" });
+      if (!newSquares.has(at(x, p.y))) movers.push({ piece: p.piece, path: [p, { x, y: newTop }], delay, ms: SHIFT_MS, fade: "out" });
     }
     for (const kind of ["q", "n"] as const) {
       const from = ofKind(old.towers[match], kind);
@@ -89,9 +226,7 @@ export function buildAnimation(before: Position, after: Position, start: number)
     }
   });
 
-  for (const station of removed) {
-    for (const p of old.towers[station]) movers.push({ piece: p.piece, from: p, to: above(p), delay: towerDelay(station) + rowDelay(p.y), fade: "out" });
-  }
+  for (const station of removed) movers.push(...leave(before.board, old.towers[station], 0));
 
   // Every position has the same kings, fences, walkers and bishops. A bishop
   // never leaves its colour, so that tells the two apart.
@@ -99,30 +234,70 @@ export function buildAnimation(before: Position, after: Position, start: number)
   const waiting = [...old.ground];
   for (const p of next.ground) {
     const [from] = waiting.splice(waiting.findIndex((w) => role(w) === role(p)), 1);
-    move(p.piece, from, p, p.piece.kind === "b" ? TOWER_STAGGER_MS : 0);
+    move(p.piece, from, p, 0);
   }
+  return finish(movers, start);
+}
 
-  if (movers.length === 0) return undefined;
-  const arriving = movers.filter((m) => m.fade !== "out");
-  const times = [...new Set(arriving.map((m) => Math.round(m.delay / 50) * 50 + MOVE_MS))].sort((a, b) => a - b);
-  const every = Math.ceil(times.length / MAX_LANDINGS);
+// Pulls back a little, then shoots forward and stops dead.
+const snap = (t: number) => t * t * (2.2 * t - 1.2);
+
+// How flat a piece is `since` milliseconds after it lands: 0 is its normal shape.
+const squash = (since: number) => (since <= 0 || since >= SQUASH_MS ? 0 : Math.sin((Math.PI * since) / SQUASH_MS));
+
+// Where a piece is at `now`, how high off the board, and the squares of the
+// move it's making. Knights leap; the rest slide.
+export function moverAt({ piece, path, delay, ms, fade }: Mover, start: number, now: number) {
+  const elapsed = now - start - delay;
+  const t = Math.min(Math.max(elapsed / ms, 0), 1);
+  const legs = path.length - 1;
+  const leg = Math.min(Math.floor(t * legs), legs - 1);
+  const from = path[leg];
+  const to = path[leg + 1];
+  // Pawns march up a file one square at a time.
+  const rows = Math.abs(to.y - from.y);
+  const steps = piece.kind === "p" && from.x === to.x && rows <= MAX_STEPS ? Math.max(rows, 1) : 1;
+  const along = (t * legs - leg) * steps;
+  const step = Math.min(Math.floor(along), steps - 1);
+  const part = Math.min((along - step) / TRAVEL, 1);
+  const done = (step + (piece.kind === "n" ? part : snap(part))) / steps;
+  const stepMs = ms / legs / steps;
+  const landedFor = elapsed - (leg * steps + step + TRAVEL) * stepMs;
+  const heavy = piece.kind === "q" || piece.kind === "n" ? 0.3 : 0.16;
   return {
-    start,
-    end: start + BUILD_MS,
-    movers,
-    settled: new Set(arriving.map((m) => at(m.to.x, m.to.y))),
-    landings: times.filter((_, i) => i % every === 0),
+    x: from.x + (to.x - from.x) * done,
+    y: from.y + (to.y - from.y) * done,
+    lift: piece.kind === "n" ? 4 * part * (1 - part) * 1.3 : 0,
+    flat: squash(landedFor) * heavy,
+    alpha: fade === "in" ? Math.min(t * 4, 1) : fade === "out" ? Math.min((1 - t) * 2, 1) : 1,
+    from,
+    to,
+    moving: t > 0 && t < 1,
   };
 }
 
-// Where a piece is at `now`. Knights hop; the rest slide.
-export function moverAt({ piece, from, to, delay, fade }: Mover, start: number, now: number) {
-  const t = Math.min(Math.max((now - start - delay) / MOVE_MS, 0), 1);
-  const eased = t * t * (3 - 2 * t);
-  const hop = piece.kind === "n" ? Math.sin(Math.PI * t) * 1.5 : 0;
-  return {
-    x: from.x + (to.x - from.x) * eased,
-    y: from.y + (to.y - from.y) * eased + hop,
-    alpha: fade === "in" ? Math.min(t * 2, 1) : fade === "out" ? 1 - t : 1,
-  };
+// How high nearby pieces jump when a queen slams down, spreading out from her.
+export function bounceAt({ thuds, start }: Build, { x, y }: Square, now: number) {
+  let lift = 0;
+  for (const thud of thuds) {
+    const away = Math.max(Math.abs(thud.x - x), Math.abs(thud.y - y));
+    const t = (now - start - thud.time - away * 14) / 200;
+    if (away > 0 && away < THUD_REACH && Math.abs(thud.x - x) < 6 && t > 0 && t < 1) lift = Math.max(lift, 4 * t * (1 - t) * 0.45 * (1 - away / THUD_REACH));
+  }
+  return lift;
+}
+
+// How far the view shakes, from 1 down to 0 after each thud.
+export function shakeAt({ thuds, start }: Build, now: number) {
+  return thuds.reduce((most, { time }) => {
+    const since = now - start - time;
+    return since < 0 || since > 180 ? most : Math.max(most, 1 - since / 180);
+  }, 0);
+}
+
+// The size of a square as it pops in, a little too big before it settles.
+export function tileAt({ start, tiles }: Build, away: number, now: number) {
+  if (!tiles) return 1;
+  const t = Math.min(Math.max((now - start - away * TILE_SPREAD_MS) / TILE_MS, 0), 1);
+  return 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;
 }

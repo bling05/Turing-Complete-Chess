@@ -441,11 +441,18 @@ Fixed-size arrays, so sorting and similar programs can be written. No new chess 
 
 ### Building animation
 
-- Machine view only, with its own checkbox in Layers. On by default, off for people who ask their device for less motion.
-- Towers are matched by variable name. Leftover old and new towers are paired in order, so renaming a variable keeps its tower.
-- Matched towers slide to their new place and stretch or shrink from the top. New ones drop in and removed ones lift away. Knights hop.
-- It takes under a second. Playback waits for it, and seeking skips it.
-- The camera glides to the new view, unless the person has moved it.
+Meant to feel like the builds in the LEGO movies: quick, snappy and heavy.
+
+- Both views, with a checkbox in Layers. On by default, off for people who ask their device for less motion.
+- **A newly loaded program is assembled from nothing.** The squares pop in from the middle, then the pieces arrive. An edit where most towers are new, like a paste, does the same.
+- **Pieces arrive by their own moves.** Knights hop in from both sides, the queen takes a random route through open squares, pawns march up their files, and rooks, bishops and kings make their own moves. Every stop is an empty square in the final position.
+- **Weight:** pieces pull back, shoot forward, stop dead and squash. A queen arrives last and slams down, which shakes the view, kicks up dust and bounces her tower.
+- **Small edits in the Machine view move only what changed.** Towers are matched by variable name. Leftovers are paired in order, so renaming a variable keeps its tower. Matched towers slide over and stretch or shrink from the top.
+- Assembling takes about three seconds, an edit under two. Run waits for it; Play and seeking skip it.
+
+### Single moves
+
+- Pieces slide, and knights hop, when stepping by hand and at up to 16 moves/s.
 
 ### Sound
 

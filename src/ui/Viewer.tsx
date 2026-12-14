@@ -4,8 +4,8 @@ import { formatProgram, slot, type Program } from "../lang/machine";
 import { MachineRun } from "../sim/machineRun";
 import { UNIT } from "../sim/stage";
 import { Timeline, type View } from "../sim/timeline";
-import BoardView, { type Bounds, type Guide, type Heat, type Highlight } from "./BoardView";
-import { BUILD_MS, buildAnimation, type Position } from "./building";
+import BoardView, { type Bounds, type Guide, type Heat, type Highlight, type Slide } from "./BoardView";
+import { assembleAnimation, buildAnimation, type Build, type Position } from "./building";
 import Confetti from "./Confetti";
 import Visual, { ArrayBars, NEEDS, type VisualKind } from "./Visual";
 import { playSound, unlockSound, type Sound } from "./sounds";
@@ -16,7 +16,12 @@ const FLASH_MS = 1600;
 const SHAKE_MS = 500;
 const LOOP_PAUSE_MS = 4000;
 const MIN_FIT_SIZE = 24;
-const MAX_SOUND_SPEED = 16;
+const GLIDE_MS = 900;
+// The graph view opens on this many squares around the king.
+const GRAPH_START = 11;
+// Faster than this, single moves are too quick to slide or to hear.
+const MAX_SINGLE_SPEED = 16;
+const SLIDE_MS = 220;
 const SOUND_KEY = "sound";
 
 const LAYERS = {
@@ -32,7 +37,7 @@ const LAYERS = {
 };
 type Layer = keyof typeof LAYERS;
 const VIEW_LAYERS: Record<View, Layer[]> = {
-  graph: ["trail", "grid", "axes", "heat", "step", "forced"],
+  graph: ["trail", "grid", "axes", "heat", "build", "step", "forced"],
   machine: ["parts", "rays", "build", "step", "forced"],
 };
 
@@ -183,6 +188,13 @@ export default function Viewer({
     return () => document.removeEventListener("pointerdown", close);
   }, []);
   const plyRef = useRef(0);
+  const [slide, setSlide] = useState<Slide & { ply: number }>();
+  // Slides the piece that moves between `ply` and the move before or after it.
+  const slideTo = (ply: number, delta: 1 | -1, ms: number) => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const { from, to } = timeline.moves.at(delta > 0 ? ply - 1 : ply);
+    setSlide({ ...(delta > 0 ? { from, to } : { from: to, to: from }), start: performance.now(), ms, ply });
+  };
 
   const [soundOn, setSoundOn] = useState(() => localStorage.getItem(SOUND_KEY) === "on");
   const sound = soundOn && !compact;
@@ -203,15 +215,27 @@ export default function Viewer({
 
   // The machine position on screen before this program replaced it.
   const shownPosition = useRef<Position>(undefined);
-  const build = useMemo(() => {
+  // Which loaded programs have been seen in which view. The first time, the whole board is assembled.
+  const seen = useRef(new Set<string>());
+  const seenKey = `${fitKey} ${view}`;
+  const fullBuild = useMemo(() => {
+    if (!layers.build || compact) return undefined;
+    const board = timeline.boardAt(0);
+    const now = performance.now();
+    if (!seen.current.has(seenKey)) return assembleAnimation(board, now, machineRun);
     const before = shownPosition.current;
-    if (!layers.build || !before || !machineRun) return undefined;
-    return buildAnimation(before, { run: machineRun, board: timeline.boardAt(0) }, performance.now());
+    return before && machineRun && buildAnimation(before, { run: machineRun, board }, now);
   }, [timeline]);
+  useEffect(() => {
+    seen.current.add(seenKey);
+  }, [seenKey]);
+  const [skipped, setSkipped] = useState<Build>();
+  const build = fullBuild === skipped ? undefined : fullBuild;
 
   useEffect(() => {
     if (!build || !sound) return;
-    const timers = build.landings.map((ms) => setTimeout(() => playSound("land"), build.start + ms - performance.now()));
+    const at = (ms: number, sound: Sound) => setTimeout(() => playSound(sound), build.start + ms - performance.now());
+    const timers = [...build.landings.map((ms) => at(ms, "land")), ...build.thuds.slice(0, 7).map(({ time }) => at(time, "thud"))];
     return () => timers.forEach(clearTimeout);
   }, [build, sound]);
 
@@ -260,8 +284,9 @@ export default function Viewer({
         if (next !== plyRef.current) {
           plyRef.current = next;
           setPly(next);
+          if (speed <= MAX_SINGLE_SPEED) slideTo(next, 1, Math.min(SLIDE_MS, 800 / speed));
           const ended = next === timeline.moves.length && timeline.run.done;
-          if (sound && (ended || speed <= MAX_SOUND_SPEED)) playSound(soundAt(timeline, next), !ended && speed === MAX_SOUND_SPEED ? 0.5 : 1);
+          if (sound && (ended || speed <= MAX_SINGLE_SPEED)) playSound(soundAt(timeline, next), !ended && speed === MAX_SINGLE_SPEED ? 0.5 : 1);
         }
         if (next === timeline.moves.length && timeline.finished) {
           setPlaying(false);
@@ -306,6 +331,7 @@ export default function Viewer({
     if (next < 0 || next > timeline.moves.length) return;
     if (sound) playSound(delta > 0 ? soundAt(timeline, next) : "move");
     seek(next);
+    slideTo(next, delta, SLIDE_MS);
   };
 
   const board = useMemo(() => timeline.boardAt(ply), [timeline, ply]);
@@ -411,16 +437,22 @@ export default function Viewer({
     setFit({ ...(machineRun ? machineBounds(machineRun) : graphBounds()), key: performance.now() });
   };
 
-  // The fitKey of the machine program last framed.
-  const framed = useRef<number>(undefined);
+  const framed = useRef<string>(undefined);
   useEffect(() => {
-    const edited = framed.current === fitKey;
-    framed.current = machineRun && fitKey;
-    if (!machineRun || (edited && userCamera)) return;
+    const edited = framed.current === seenKey;
+    framed.current = seenKey;
+    if (edited && (userCamera || !machineRun)) return;
+    if (!machineRun) {
+      if (compact || autoFit) return;
+      const { x, y } = timeline.boardAt(0).kings.b!;
+      setUserCamera(false);
+      setFit({ minX: x - GRAPH_START, maxX: x + GRAPH_START, minY: y - GRAPH_START, maxY: y + GRAPH_START, key: performance.now() });
+      return;
+    }
     setUserCamera(false);
     // Small viewers hold still and show every tower, since following the king jumps around.
-    setFit({ ...machineStart(machineRun, compact ? Infinity : 6), key: performance.now(), glide: build && BUILD_MS });
-  }, [machineRun, compact, fitKey]);
+    setFit({ ...machineStart(machineRun, compact ? Infinity : 6), key: performance.now(), glide: edited && build ? GLIDE_MS : 0 });
+  }, [timeline, compact, seenKey]);
 
   const parts = machineRun && machineParts(machineRun, board, ply, { parts: shown("parts"), rays: shown("rays"), pc });
 
@@ -488,6 +520,7 @@ export default function Viewer({
           follow={(compact ? !machineRun && (playing || atEnd) : following) && !autoFit ? board.kings.b : undefined}
           fit={autoFitView ?? fit}
           build={ply === 0 ? build : undefined}
+          slide={slide?.ply === ply ? slide : undefined}
           onCamera={() => setUserCamera(true)}
           flashUntil={endedAt && !stalemate ? endedAt + FLASH_MS : 0}
           scale={scale ?? (compact ? 10 : 24)}
@@ -523,7 +556,11 @@ export default function Viewer({
         <button onClick={() => stepBy(-1)} title="One move back" aria-label="One move back">
           ◀
         </button>
-        <button className="play" onClick={() => (atEnd ? (seek(0), setPlaying(true)) : setPlaying(!playing))}>
+        <button className="play" onClick={() => {
+            setSkipped(build);
+            if (atEnd) seek(0);
+            setPlaying(atEnd || !playing);
+          }}>
           {playing ? "Pause" : atEnd ? "Replay" : "Play"}
         </button>
         <button onClick={() => stepBy(1)} title="One move forward" aria-label="One move forward">

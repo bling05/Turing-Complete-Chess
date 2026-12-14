@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { Board, Square } from "../chess/board";
-import { moverAt, type Build } from "./building";
+import { bounceAt, moverAt, shakeAt, tileAt, type Build } from "./building";
 import { pieceImage, piecesReady } from "./pieces";
 
 export type Highlight = Square & { color: string; shape: "fill" | "dot" | "ring" };
@@ -19,6 +19,9 @@ export type Outline = Bounds & { label?: string; color: string; glow?: boolean; 
 // A line of attack, drawn from the centre of one square to another.
 export type Ray = { from: Square; to: Square; color: string };
 
+// The piece standing on `to` is drawn on its way there from `from`.
+export type Slide = { from: Square; to: Square; start: number; ms: number };
+
 type Camera = Square & { scale: number };
 
 type Props = {
@@ -36,6 +39,8 @@ type Props = {
   // `glide`: milliseconds the camera takes to get there.
   fit?: Bounds & { key: number; glide?: number };
   build?: Build;
+  // The latest move, sliding into place.
+  slide?: Slide;
   flashUntil?: number;
   center?: Square;
   scale?: number;
@@ -55,6 +60,9 @@ const MAX_DRAWN_SQUARES = 250_000;
 const CLICK_SLOP = 6;
 const FOLLOW_PAUSE_MS = 3000;
 const TICK_GAP = 56;
+const LAST_MOVE = "rgba(155, 199, 0, 0.41)";
+const SHAKE_PIXELS = 5;
+const DUST_MS = 320;
 
 // The zoom slider's position, 0 to 1000, for a scale.
 const sliderValue = (scale: number) => (1000 * Math.log(scale / MIN_SCALE)) / Math.log(MAX_SCALE / MIN_SCALE);
@@ -149,7 +157,10 @@ export default function BoardView(props: Props) {
         }
       }
 
-      const { x: cx, y: cy, scale: s } = cam;
+      const s = cam.scale;
+      const shake = build && s >= 12 ? (shakeAt(build, now) * SHAKE_PIXELS) / s : 0;
+      const cx = cam.x + shake * Math.sin(now / 9);
+      const cy = cam.y + shake * Math.cos(now / 11);
       if (sliderRef.current) sliderRef.current.value = String(sliderValue(s));
       const screenX = (x: number) => (x - cx) * s + width / 2;
       const screenY = (y: number) => height / 2 - (y + 1 - cy) * s;
@@ -167,7 +178,9 @@ export default function BoardView(props: Props) {
         for (let x = minX; x <= maxX; x++) {
           for (let y = minY; y <= maxY; y++) {
             ctx.fillStyle = (x + y) & 1 ? LIGHT : DARK;
-            ctx.fillRect(screenX(x), screenY(y), s + 0.5, s + 0.5);
+            const size = build ? tileAt(build, Math.hypot(x - cam.x, y - cam.y), now) : 1;
+            const inset = ((1 - size) * s) / 2;
+            if (size > 0) ctx.fillRect(screenX(x) + inset, screenY(y) + inset, s * size + 0.5, s * size + 0.5);
           }
         }
         ctx.globalAlpha = 1;
@@ -301,27 +314,79 @@ export default function BoardView(props: Props) {
         }
       }
 
+      if (build) {
+        ctx.fillStyle = LAST_MOVE;
+        for (const mover of build.movers) {
+          if (mover.piece.kind === "p") continue;
+          const { from, to, moving } = moverAt(mover, build.start, now);
+          if (moving) for (const { x, y } of [from, to]) ctx.fillRect(screenX(x), screenY(y), s, s);
+        }
+      }
+
+      const slide = propsRef.current.slide;
+      const sliding = slide && now < slide.start + slide.ms ? slide : undefined;
+      const hidden = (x: number, y: number) => build?.settled.has(`${x},${y}`) || (sliding?.to.x === x && sliding.to.y === y);
+
       if ((maxX - minX + 1) * (maxY - minY + 1) <= MAX_DRAWN_SQUARES) {
         for (let x = minX; x <= maxX; x++) {
           for (let y = minY; y <= maxY; y++) {
             const piece = board.get(x, y);
-            if (piece && !build?.settled.has(`${x},${y}`)) drawPiece(x, y, piece.color, pieceImage(piece));
+            if (piece && !hidden(x, y)) drawPiece(x, y, piece.color, pieceImage(piece));
           }
         }
       } else {
         for (const { x, y, piece } of board.piecesIn(minX, maxX, minY, maxY)) {
-          if (!build?.settled.has(`${x},${y}`)) drawPiece(x, y, piece.color, undefined);
+          if (!hidden(x, y)) drawPiece(x, y, piece.color, undefined);
         }
+      }
+
+      if (sliding) {
+        const piece = board.get(sliding.to.x, sliding.to.y);
+        const t = Math.max((now - sliding.start) / sliding.ms, 0);
+        const eased = t * t * (3 - 2 * t);
+        const hop = piece?.kind === "n" ? 4 * t * (1 - t) * 0.5 : 0;
+        const x = sliding.from.x + (sliding.to.x - sliding.from.x) * eased;
+        const y = sliding.from.y + (sliding.to.y - sliding.from.y) * eased + hop;
+        if (piece) drawPiece(x, y, piece.color, pieceImage(piece));
+        request();
       }
 
       if (build) {
         for (const mover of build.movers) {
-          const { x, y, alpha } = moverAt(mover, build.start, now);
+          const { x, y, lift, flat, alpha } = moverAt(mover, build.start, now);
           if (alpha <= 0 || x < minX - 1 || x > maxX + 1 || y < minY - 1 || y > maxY + 1) continue;
           ctx.globalAlpha = alpha;
-          drawPiece(x, y, mover.piece.color, pieceImage(mover.piece));
+          const image = pieceImage(mover.piece);
+          if (!image || s < 12) {
+            drawPiece(x, y, mover.piece.color, image);
+            continue;
+          }
+          const up = lift + bounceAt(build, { x, y }, now);
+          const left = screenX(x) + s / 2;
+          const bottom = screenY(y) + s;
+          if (up > 0) {
+            ctx.fillStyle = "rgba(0, 0, 0, 0.3)";
+            ctx.beginPath();
+            ctx.ellipse(left, bottom - s * 0.14, s * 0.3, s * 0.1, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          const wide = s * (1 + flat * 0.7 + lift * 0.15);
+          const tall = s * (1 - flat + lift * 0.15);
+          ctx.drawImage(image, left - wide / 2, bottom - tall - up * s, wide, tall);
         }
         ctx.globalAlpha = 1;
+        for (const { x, y, time } of build.thuds) {
+          const t = (now - build.start - time) / DUST_MS;
+          if (t <= 0 || t >= 1 || s < 12) continue;
+          ctx.fillStyle = `rgba(255, 250, 240, ${0.7 * (1 - t)})`;
+          for (let i = 0; i < 10; i++) {
+            const angle = (i / 10) * Math.PI * 2;
+            const reach = s * (0.5 + 1.1 * Math.sqrt(t));
+            ctx.beginPath();
+            ctx.arc(screenX(x + 0.5) + Math.cos(angle) * reach, screenY(y - 0.5) + Math.sin(angle) * reach * 0.7, s * 0.14 * (1 - t * 0.6), 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
         request();
       }
 

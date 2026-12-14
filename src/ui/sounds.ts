@@ -1,4 +1,4 @@
-export type Sound = "move" | "check" | "checkmate" | "stalemate" | "land";
+export type Sound = "move" | "check" | "checkmate" | "stalemate" | "land" | "thud";
 
 const TAPS = ["wood-light-0", "wood-light-1", "wood-light-2", "wood-light-3", "wood-light-4"];
 const THUD = "wood-heavy";
@@ -56,6 +56,9 @@ export function playSound(sound: Sound, volume = 1) {
       break;
     case "land":
       clip(ctx, tap, 0.2 * volume);
+      break;
+    case "thud":
+      clip(ctx, THUD, 0.4 * volume);
       break;
     case "check":
       clip(ctx, tap, 0.6 * volume);

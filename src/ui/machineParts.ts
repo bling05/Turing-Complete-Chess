@@ -126,7 +126,7 @@ export function machineParts(run: MachineRun, board: Board, ply: number, { parts
   const parked = board.get(first.x, first.y)?.kind === "b" || board.get(second.x, second.y)?.kind === "b";
   if (parked) {
     const halting = gadget?.kind === "halt";
-    outlines.push({ minX: first.x - 4, maxX: second.x + 4, minY: first.y - 1, maxY: first.y, label: "halting bishop pair", color: halting ? ACTIVE : PART, glow: halting });
+    outlines.push({ minX: first.x - 4, maxX: second.x + 4, minY: first.y - 1, maxY: first.y, label: "halt", color: halting ? ACTIVE : PART, glow: halting });
   }
   return { outlines, rays: lines };
 }

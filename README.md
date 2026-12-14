@@ -43,8 +43,8 @@ White's moves are written by the compiler, not chosen by an engine. The claim is
 - A Machine view where each variable is a queen in a tower and the board decides every zero test
 - Negative numbers in the Machine view, using a second tower that counts down
 - Programs can end in checkmate or stalemate, so the game itself can answer yes or no
-- A halting bishop pair that delivers the final mate
-- The board rebuilds itself as you edit the code, with optional sound
+- A halt: two bishops that deliver the final mate
+- The board assembles itself piece by piece as you edit the code, with optional sound
 - Works on phones
 
 ## Running locally
