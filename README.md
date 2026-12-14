@@ -13,6 +13,12 @@ White's moves are scripted by the program, and every Black move is forced. When 
 
 Left: queen towers solving the six queens puzzle, with the current guess on the small board. Right: the dragon curve, drawn by the Black king's path.
 
+<p>
+  <img src="docs/binary-search.png" alt="Binary search over an array of 16 queen towers, with a bar chart showing the range still being searched" width="95%">
+</p>
+
+Binary search over an array: each item is a queen tower, and the chart shows the range still in play.
+
 ## How it's Turing complete
 
 A counter machine has a few registers that hold whole numbers, and three instructions: add 1, take away 1, and jump if a register is zero. Marvin Minsky proved in 1961 that this is enough to compute anything a Turing machine can, as long as the numbers can grow without limit.
