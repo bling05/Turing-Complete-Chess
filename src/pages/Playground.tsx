@@ -89,7 +89,7 @@ export default function Playground() {
           <button className="primary" onClick={run}>
             Run
           </button>
-          <select value="" onChange={(e) => loadExample(e.target.value)} aria-label="Load an example">
+          <select value={examples.find((e) => e.source === source)?.id ?? ""} onChange={(e) => loadExample(e.target.value)} aria-label="Load an example">
             <option value="" disabled>
               Load example…
             </option>

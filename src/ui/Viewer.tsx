@@ -334,7 +334,7 @@ export default function Viewer({
         />
         <Confetti burst={stalemate ? 0 : endedAt} />
         {readout && view === "graph" && <div className="readout">{readout(namedValues)}</div>}
-        {finished && <div className="banner">{stalemate ? "Stalemate" : "Checkmate"}: the program finished</div>}
+        {finished && <div className="banner">{stalemate ? "Stalemate!" : "Checkmate!"}</div>}
       </div>
 
       <div className="controls">
