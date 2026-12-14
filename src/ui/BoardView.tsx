@@ -252,21 +252,6 @@ export default function BoardView(props: Props) {
         ctx.fill();
       }
 
-      if (king && label) {
-        ctx.font = "12px ui-monospace, Consolas, monospace";
-        const textWidth = ctx.measureText(label).width;
-        const lx = screenX(king.x + 0.5) - textWidth / 2 - 6;
-        const ly = screenY(king.y) - Math.max(s * 0.25, 6) - 22;
-        ctx.fillStyle = "rgba(22, 21, 18, 0.85)";
-        ctx.beginPath();
-        ctx.roundRect(lx, ly, textWidth + 12, 20, 4);
-        ctx.fill();
-        ctx.fillStyle = "#e8e6e3";
-        ctx.textAlign = "left";
-        ctx.textBaseline = "middle";
-        ctx.fillText(label, lx + 6, ly + 10.5);
-      }
-
       if (graph?.axes) {
         const [xName = "", yName = ""] = graph.axes;
         ctx.font = "11px ui-monospace, Consolas, monospace";
@@ -290,6 +275,21 @@ export default function BoardView(props: Props) {
         ctx.fillText(xName + " →", width - 8, height - 10);
         ctx.textAlign = "left";
         ctx.fillText("↑ " + yName, 6, 12);
+      }
+
+      if (king && label) {
+        ctx.font = "12px ui-monospace, Consolas, monospace";
+        const textWidth = ctx.measureText(label).width;
+        const lx = screenX(king.x + 0.5) - textWidth / 2 - 6;
+        const ly = screenY(king.y) - Math.max(s * 0.25, 6) - 22;
+        ctx.fillStyle = "rgba(22, 21, 18, 0.85)";
+        ctx.beginPath();
+        ctx.roundRect(lx, ly, textWidth + 12, 20, 4);
+        ctx.fill();
+        ctx.fillStyle = "#e8e6e3";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText(label, lx + 6, ly + 10.5);
       }
 
       if (king && performance.now() < flashUntil) {

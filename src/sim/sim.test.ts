@@ -38,8 +38,7 @@ function play(source: string, verify: boolean) {
 describe("programs on the board", () => {
   for (const example of examples) {
     it(example.title, () => {
-      const verify = example.id !== "golden-ratio";
-      const { program, run } = play(example.source, verify);
+      const { program, run } = play(example.source, true);
       const [xName, yName] = program.plot;
       const king = run.stage.board.kings.b!;
       expect(Math.floor(king.x / UNIT)).toBe(run.machine.regs[xName]);
@@ -69,11 +68,6 @@ describe("programs on the board", () => {
       for (const name of program.plot) expect(state.regs[name]).toBeGreaterThanOrEqual(previous[name]);
       previous = { ...state.regs };
     }
-  });
-
-  it("plays the golden ratio with every move checked", () => {
-    const { run } = play(examples.find((e) => e.id === "golden-ratio")!.source, true);
-    expect(run.stage.board.kings.b).toEqual({ x: 1597 * UNIT, y: 2584 * UNIT });
   });
 
   it("catches a broken position", () => {

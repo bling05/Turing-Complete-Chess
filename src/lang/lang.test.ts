@@ -34,6 +34,9 @@ describe("examples", () => {
     "divisible-by-3": { n: 0, steps: 7 },
     "golden-ratio": { a: 1597, b: 2584, i: 7 },
     gcd: { a: 6, b: 6 },
+    "square-root": { n: 200, low: 14, high: 15, mid: 14 },
+    circle: { x: 64, y: 0, steps: 50, below: 1 },
+    pi: { r: 20, inside: 316, x: 4, y: 20, room: 0 },
   };
 
   for (const example of examples) {
