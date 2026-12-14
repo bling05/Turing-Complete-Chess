@@ -1,14 +1,15 @@
 import { applyArith, applyCompare, type CompareOp, type Expr, type Stmt } from "./ast";
 import { LangError } from "./lexer";
-import type { Instr, Program } from "./machine";
+import type { Instr, Operation, Program } from "./machine";
 import { parse } from "./parser";
 
 type Label = { pos: number };
-type Draft =
-  | { op: "inc" | "dec"; reg: string; line: number }
-  | { op: "jz" | "jneg"; reg: string; target: Label; line: number }
-  | { op: "jmp"; target: Label; line: number }
-  | { op: "halt"; line: number };
+type Draft = (
+  | { op: "inc" | "dec"; reg: string }
+  | { op: "jz" | "jneg"; reg: string; target: Label }
+  | { op: "jmp"; target: Label }
+  | { op: "halt" }
+) & { line: number; operation?: number };
 type Outcome = "lt" | "eq" | "gt";
 
 const MAX_CONSTANT = 100_000;
@@ -69,10 +70,38 @@ function plottedNames(statements: Stmt[]): string[] {
 // value really changes.
 const shadow = (name: string) => `${name}'`;
 
-export function compile(source: string): Program {
+// Helper registers show without their underscore.
+export const displayName = (reg: string) => reg.replace(/^_/, "");
+
+function exprText(e: Expr): string {
+  switch (e.kind) {
+    case "num":
+      return String(e.value);
+    case "var":
+      return e.name;
+    case "not":
+      return `not ${exprText(e.operand)}`;
+    default: {
+      const side = (x: Expr) => (x.kind === "num" || x.kind === "var" ? exprText(x) : `(${exprText(x)})`);
+      return `${side(e.left)} ${e.kind === "arith" || e.kind === "compare" ? e.op : e.kind} ${side(e.right)}`;
+    }
+  }
+}
+
+export type CompileOptions = {
+  // Give each plotted variable a copy that reads use, so the king only moves on real changes.
+  shadows?: boolean;
+  // Values stop at 0, as the machine view's registers can't go below it.
+  unsigned?: boolean;
+};
+
+export function compile(source: string, { shadows = true, unsigned = false }: CompileOptions = {}): Program {
   const statements = parse(source);
-  const plotted = new Set(plottedNames(statements));
+  const plotNames = plottedNames(statements);
+  const plotted = new Set(shadows ? plotNames : []);
   const code: Draft[] = [];
+  const operations: Operation[] = [];
+  const opStack: number[] = [];
   const vars: string[] = [];
   const temps: string[] = [];
   const freeTemps: string[] = [];
@@ -85,18 +114,34 @@ export function compile(source: string): Program {
     l.pos = code.length;
   };
   const readable = (reg: string) => (plotted.has(reg) ? shadow(reg) : reg);
-  const jz = (reg: string, target: Label) => code.push({ op: "jz", reg: readable(reg), target, line });
-  const jneg = (reg: string, target: Label) => code.push({ op: "jneg", reg: readable(reg), target, line });
-  const jmp = (target: Label) => code.push({ op: "jmp", target, line });
+  const emit = (draft: Draft) => code.push({ ...draft, operation: opStack.at(-1) });
+  const jz = (reg: string, target: Label) => emit({ op: "jz", reg: readable(reg), target, line });
+  const jneg = (reg: string, target: Label) => emit({ op: "jneg", reg: readable(reg), target, line });
+  const jmp = (target: Label) => emit({ op: "jmp", target, line });
+
+  // Labels the code `body` emits, for the machine view.
+  function operation<T>(label: string, body: () => T): T {
+    operations.push({ label, regs: [], parent: opStack.at(-1) });
+    opStack.push(operations.length - 1);
+    try {
+      return body();
+    } finally {
+      opStack.pop();
+    }
+  }
 
   function once(op: "inc" | "dec", reg: string) {
-    code.push({ op, reg, line });
-    if (plotted.has(reg)) code.push({ op, reg: shadow(reg), line });
+    emit({ op, reg, line });
+    if (plotted.has(reg)) emit({ op, reg: shadow(reg), line });
   }
 
   function add(reg: string, k: number) {
     if (Math.abs(k) > MAX_CONSTANT) throw new LangError(line, "numbers above 100,000 aren't supported");
-    for (let i = 0; i < Math.abs(k); i++) once(k > 0 ? "inc" : "dec", reg);
+    if (k === 0) return;
+    const name = displayName(reg);
+    operation(k > 0 ? `add ${k} to ${name}` : `take ${-k} from ${name}`, () => {
+      for (let i = 0; i < Math.abs(k); i++) once(k > 0 ? "inc" : "dec", reg);
+    });
     if (code.length > MAX_INSTRUCTIONS) throw new LangError(line, "the program is too big");
   }
 
@@ -129,6 +174,16 @@ export function compile(source: string): Program {
 
   // Counts src down (or up) to zero, running `each` once per unit with the sign of src.
   function countDown(src: string, each: (sign: number) => void) {
+    if (unsigned) {
+      const top = label();
+      const end = label();
+      mark(top);
+      jz(src, end);
+      once("dec", src);
+      each(1);
+      jmp(top);
+      return mark(end);
+    }
     const top = label();
     const negative = label();
     const end = label();
@@ -148,14 +203,20 @@ export function compile(source: string): Program {
   // Empties src, adding it k times into each target.
   const drain = (src: string, targets: [string, number][]) => countDown(src, (sign) => targets.forEach(([reg, k]) => add(reg, sign * k)));
 
-  const clear = (reg: string) => drain(reg, []);
+  const clear = (reg: string) => operation(`clear ${displayName(reg)}`, () => drain(reg, []));
+
+  const moveInto = (src: string, dst: string, k: number) =>
+    operation(`${k < 0 ? "take" : "move"} ${displayName(src)} ${k < 0 ? "from" : "into"} ${displayName(dst)}`, () => drain(src, [[dst, k]]));
 
   // dst += k * src, leaving src as it was.
   function copyInto(src: string, dst: string, k: number) {
-    const t = alloc();
-    drain(src, [[dst, k], [t, 1]]);
-    drain(t, [[src, 1]]);
-    release(t);
+    const times = Math.abs(k) === 1 ? "" : `${Math.abs(k)} × `;
+    operation(`${k < 0 ? "take" : "add"} ${times}${displayName(src)} ${k < 0 ? "from" : "into"} ${displayName(dst)}`, () => {
+      const t = alloc();
+      drain(src, [[dst, k], [t, 1]]);
+      drain(t, [[src, 1]]);
+      release(t);
+    });
   }
 
   // dst += k * e. The caller makes sure e doesn't read dst.
@@ -163,7 +224,7 @@ export function compile(source: string): Program {
     const c = constValue(e);
     if (c !== undefined) return add(dst, c * k);
     if (e.kind === "var") return copyInto(readable(e.name), dst, k);
-    if (e.kind === "arith" && (e.op === "+" || e.op === "-")) {
+    if (e.kind === "arith" && (e.op === "+" || (e.op === "-" && !unsigned))) {
       addInto(e.left, dst, k);
       return addInto(e.right, dst, e.op === "+" ? k : -k);
     }
@@ -172,14 +233,16 @@ export function compile(source: string): Program {
       const right = constValue(e.right);
       if (right !== undefined) return addInto(e.left, dst, k * right);
       if (left !== undefined) return addInto(e.right, dst, k * left);
-      const t = evaluate(e.left);
-      const u = evaluate(e.right);
-      countDown(t, (sign) => copyInto(u, dst, sign * k));
-      clear(u);
-      return release(t, u);
+      return operation(`multiply ${exprText(e.left)} by ${exprText(e.right)}`, () => {
+        const t = evaluate(e.left);
+        const u = evaluate(e.right);
+        countDown(t, (sign) => copyInto(u, dst, sign * k));
+        clear(u);
+        release(t, u);
+      });
     }
     const t = evaluate(e);
-    drain(t, [[dst, k]]);
+    moveInto(t, dst, k);
     release(t);
   }
 
@@ -188,6 +251,11 @@ export function compile(source: string): Program {
     switch (e.kind) {
       case "arith":
         if ((e.op === "//" || e.op === "%") && constValue(e) === undefined) return divide(e.left, e.right, e.op, e.line);
+        if (e.op === "-" && unsigned && constValue(e) === undefined) {
+          const t = evaluate(e.left);
+          subtract(t, e.right);
+          return t;
+        }
         break;
       case "and":
       case "or": {
@@ -225,24 +293,48 @@ export function compile(source: string): Program {
   }
 
   // Rounds down like Python, so -7 // 2 is -4 and -7 % 2 is 1.
+  // t -= e, stopping at 0.
+  function subtract(t: string, e: Expr) {
+    const c = constValue(e);
+    if (c !== undefined) return add(t, -c);
+    operation(`take ${exprText(e)} from ${displayName(t)}`, () => {
+      const u = evaluate(e);
+      const top = label();
+      const end = label();
+      mark(top);
+      jz(u, end);
+      once("dec", u);
+      once("dec", t);
+      jmp(top);
+      mark(end);
+      release(u);
+    });
+  }
+
   function divide(left: Expr, right: Expr, op: "//" | "%", at: number): string {
     const c = constValue(right);
     if (c === undefined) throw new LangError(at, "can only divide by a fixed number, like n // 2");
     if (c === 0) throw new LangError(at, "can't divide by zero");
     if (c < 0) throw new LangError(at, "can only divide by a positive number");
+    return operation(op === "//" ? `divide ${exprText(left)} by ${c}` : `${exprText(left)} mod ${c}`, () => divideBy(left, c, op));
+  }
+
+  function divideBy(left: Expr, c: number, op: "//" | "%"): string {
     const u = evaluate(left);
     const t = alloc();
     const raise = label();
     const top = label();
     const end = label();
     const remainders = Array.from({ length: c }, label);
-    const lift = label();
-    jmp(lift);
-    mark(raise);
-    add(u, c);
-    if (op === "//") add(t, -1);
-    mark(lift);
-    jneg(u, raise);
+    if (!unsigned) {
+      const lift = label();
+      jmp(lift);
+      mark(raise);
+      add(u, c);
+      if (op === "//") add(t, -1);
+      mark(lift);
+      jneg(u, raise);
+    }
     mark(top);
     for (const remainder of remainders) {
       jz(u, remainder);
@@ -280,16 +372,55 @@ export function compile(source: string): Program {
     const target = (outcome: Outcome) => (OUTCOMES[e.op].includes(outcome) ? yes : no);
 
     if (right === 0 && e.left.kind === "var") {
-      jz(e.left.name, target("eq"));
-      jneg(e.left.name, target("lt"));
-      return jmp(target("gt"));
+      const name = e.left.name;
+      return operation(`test ${name}`, () => {
+        jz(name, target("eq"));
+        if (!unsigned) jneg(name, target("lt"));
+        jmp(target("gt"));
+      });
     }
+    operation(`compare ${exprText(e.left)} with ${exprText(e.right)}`, () => (unsigned ? compareUnsigned(e.left, e.right, right, target) : compareSigned(e.left, e.right, target)));
+  }
 
-    // Compares left - right with zero.
+  // Counts both sides down together until one runs out.
+  function compareUnsigned(leftExpr: Expr, rightExpr: Expr, right: number | undefined, target: (outcome: Outcome) => Label) {
+    const t = evaluate(leftExpr);
+    if (right !== undefined) {
+      for (let i = 0; i < right; i++) {
+        jz(t, target("lt"));
+        once("dec", t);
+      }
+      jz(t, target("eq"));
+      clear(t);
+      jmp(target("gt"));
+      return release(t);
+    }
+    const u = evaluate(rightExpr);
+    const top = label();
+    const leftDone = label();
+    const rightDone = label();
+    mark(top);
+    jz(t, leftDone);
+    jz(u, rightDone);
+    once("dec", t);
+    once("dec", u);
+    jmp(top);
+    mark(leftDone);
+    jz(u, target("eq"));
+    clear(u);
+    jmp(target("lt"));
+    mark(rightDone);
+    clear(t);
+    jmp(target("gt"));
+    release(t, u);
+  }
+
+  // Compares left - right with zero.
+  function compareSigned(leftExpr: Expr, rightExpr: Expr, target: (outcome: Outcome) => Label) {
     const t = alloc();
     const below = label();
-    addInto(e.left, t);
-    addInto(e.right, t, -1);
+    addInto(leftExpr, t);
+    addInto(rightExpr, t, -1);
     jz(t, target("eq"));
     jneg(t, below);
     clear(t);
@@ -305,11 +436,12 @@ export function compile(source: string): Program {
     checkUses(value);
     if (op !== "=") use(name, line);
 
+    if (op === "-=" && unsigned) return subtract(name, value);
     const k = op === "-=" ? -1 : 1;
     if (mentions(value, name)) {
       const t = evaluate(value);
       if (op === "=") clear(name);
-      drain(t, [[name, k]]);
+      moveInto(t, name, k);
       return release(t);
     }
     if (op === "=") clear(name);
@@ -362,10 +494,12 @@ export function compile(source: string): Program {
         const top = label();
         const skip = label();
         const end = label();
-        jneg(count, skip);
+        if (!unsigned) jneg(count, skip);
         mark(top);
-        jz(count, end);
-        once("dec", count);
+        operation(`count down ${displayName(count)}`, () => {
+          jz(count, end);
+          once("dec", count);
+        });
         loopVars.add(stmt.name);
         block(stmt.body);
         loopVars.delete(stmt.name);
@@ -373,8 +507,10 @@ export function compile(source: string): Program {
         jz(count, end);
         add(stmt.name, 1);
         jmp(top);
-        mark(skip);
-        clear(count);
+        if (!unsigned) {
+          mark(skip);
+          clear(count);
+        }
         mark(end);
         return release(count);
       }
@@ -395,7 +531,12 @@ export function compile(source: string): Program {
     if (!vars.includes(name)) throw new LangError(plot!.line, `${name} is never given a value, so it can't be plotted`);
   }
 
-  const instrs: Instr[] = code.map((draft) => ("target" in draft ? { ...draft, target: draft.target.pos } : draft));
+  const instrs: Instr[] = code.map((draft) => ("target" in draft ? { ...draft, target: draft.target.pos } : draft) as Instr);
+  for (const instr of instrs) {
+    for (let op = instr.operation; op !== undefined; op = operations[op].parent) {
+      if ("reg" in instr && !operations[op].regs.includes(instr.reg)) operations[op].regs.push(instr.reg);
+    }
+  }
   temps.push(...[...plotted].map(shadow));
-  return { instrs, vars, temps, plot: [...plotted] };
+  return { instrs, vars, temps, plot: plotNames, operations, unsigned };
 }

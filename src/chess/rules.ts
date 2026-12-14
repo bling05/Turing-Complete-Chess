@@ -1,4 +1,6 @@
-import type { Board, Color, Move, Placed, Square } from "./board";
+import { lineOf, lowerBound, type Board, type Color, type Kind, type Line, type Move, type Placed, type Square } from "./board";
+
+const LINES: Line[] = ["row", "col", "diag", "anti"];
 
 const KING_STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 const KNIGHT_JUMPS = [[1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, -1], [-2, 1], [-1, 2]];
@@ -10,20 +12,32 @@ const SLIDE_LIMIT = 64;
 const opponent = (color: Color): Color => (color === "w" ? "b" : "w");
 const forward = (color: Color) => (color === "w" ? 1 : -1);
 
+function lineBetween(from: Square, to: Square): Line {
+  if (from.y === to.y) return "row";
+  if (from.x === to.x) return "col";
+  return to.x - from.x === to.y - from.y ? "diag" : "anti";
+}
+
 function pathClear(board: Board, from: Square, to: Square): boolean {
-  const dx = Math.sign(to.x - from.x);
-  const dy = Math.sign(to.y - from.y);
-  const length = Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y));
-  if (length < 16) {
-    for (let i = 1; i < length; i++) if (board.get(from.x + dx * i, from.y + dy * i)) return false;
-    return true;
+  const line = lineBetween(from, to);
+  const [id, a] = lineOf(line, from.x, from.y);
+  const b = lineOf(line, to.x, to.y)[1];
+  const list = board.occupied(line, id);
+  const i = lowerBound(list, Math.min(a, b) + 1);
+  return i >= list.length || list[i] >= Math.max(a, b);
+}
+
+function squareOn(line: Line, id: number, pos: number): Square {
+  switch (line) {
+    case "row":
+      return { x: pos, y: id };
+    case "col":
+      return { x: id, y: pos };
+    case "diag":
+      return { x: pos, y: pos - id };
+    case "anti":
+      return { x: pos, y: id - pos };
   }
-  return !board.pieces().some(({ x, y }) => {
-    const ox = x - from.x;
-    const oy = y - from.y;
-    const steps = dx !== 0 ? ox / dx : oy / dy;
-    return Number.isInteger(steps) && steps > 0 && steps < length && ox === dx * steps && oy === dy * steps;
-  });
 }
 
 // Whether the piece on `from` attacks `to`, ignoring whose turn it is.
@@ -47,8 +61,35 @@ function attacks(board: Board, { x, y, piece }: Placed, to: Square): boolean {
   }
 }
 
+function slides(board: Board, line: Line, id: number, pos: number, by: Color, kind: Kind) {
+  const { x, y } = squareOn(line, id, pos);
+  const piece = board.get(x, y)!;
+  return piece.color === by && (piece.kind === "q" || piece.kind === kind);
+}
+
+const has = (board: Board, x: number, y: number, by: Color, kind: Kind) => {
+  const piece = board.get(x, y);
+  return piece?.color === by && piece.kind === kind;
+};
+
+// Works backwards from the square: short-range attackers first, then the
+// nearest piece in each of the eight directions.
 export function isAttacked(board: Board, x: number, y: number, by: Color): boolean {
-  return board.pieces(by).some((placed) => attacks(board, placed, { x, y }));
+  if (KNIGHT_JUMPS.some(([dx, dy]) => has(board, x + dx, y + dy, by, "n"))) return true;
+  if (KING_STEPS.some(([dx, dy]) => has(board, x + dx, y + dy, by, "k"))) return true;
+  const behind = y - forward(by);
+  if (has(board, x - 1, behind, by, "p") || has(board, x + 1, behind, by, "p")) return true;
+  for (const line of LINES) {
+    const [id, pos] = lineOf(line, x, y);
+    const list = board.occupied(line, id);
+    if (list.length === 0) continue;
+    const slider = line === "row" || line === "col" ? "r" : "b";
+    const i = lowerBound(list, pos);
+    if (i > 0 && slides(board, line, id, list[i - 1], by, slider)) return true;
+    const after = list[i] === pos ? i + 1 : i;
+    if (after < list.length && slides(board, line, id, list[after], by, slider)) return true;
+  }
+  return false;
 }
 
 export function inCheck(board: Board, color: Color): boolean {
@@ -93,9 +134,23 @@ function candidateTargets(board: Board, from: Square): Square[] {
   return targets;
 }
 
+// A king may step to any square its own side doesn't hold and the other side
+// doesn't attack, judged with the king lifted off so it can't hide behind itself.
+function kingMoves(board: Board, from: Square, color: Color): Move[] {
+  const king = board.get(from.x, from.y)!;
+  board.set(from.x, from.y, undefined);
+  const moves = KING_STEPS.map(([dx, dy]) => ({ from, to: { x: from.x + dx, y: from.y + dy } })).filter(({ to }) => {
+    const target = board.get(to.x, to.y);
+    return target?.color !== color && target?.kind !== "k" && !isAttacked(board, to.x, to.y, opponent(color));
+  });
+  board.set(from.x, from.y, king);
+  return moves;
+}
+
 export function legalMoves(board: Board, color: Color): Move[] {
-  return board.pieces(color).flatMap(({ x, y }) => {
+  return board.pieces(color).flatMap(({ x, y, piece }) => {
     const from = { x, y };
+    if (piece.kind === "k") return kingMoves(board, from, color);
     return candidateTargets(board, from)
       .map((to) => ({ from, to }))
       .filter((move) => canMove(board, move) && leavesKingSafe(board, move));

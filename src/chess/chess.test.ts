@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Board, type Kind } from "./board";
-import { inCheck, isLegal, legalMoves, status } from "./rules";
+import { inCheck, isAttacked, isLegal, legalMoves, status } from "./rules";
 
 const blackTargets = (board: Board) =>
   legalMoves(board, "b")
@@ -77,5 +77,56 @@ describe("infinite board", () => {
     const board = place({ "0,0": "k", "7,0": "K" });
     board.move({ from: { x: 0, y: 0 }, to: { x: 1, y: 0 } });
     expect(board.kings.b).toEqual({ x: 1, y: 0 });
+  });
+});
+
+describe("line index", () => {
+  it("agrees with a slow check on random boards", () => {
+    const kinds: Kind[] = ["q", "r", "b", "n", "p", "k"];
+    let seed = 7;
+    const rand = (n: number) => {
+      seed = (seed * 1103515245 + 12345) % 2 ** 31;
+      return seed % n;
+    };
+    const slow = (board: Board, x: number, y: number) =>
+      board.pieces("w").some((p) => {
+        const dx = x - p.x;
+        const dy = y - p.y;
+        if (dx === 0 && dy === 0) return false;
+        const k = p.piece.kind;
+        if (k === "k") return Math.abs(dx) <= 1 && Math.abs(dy) <= 1;
+        if (k === "n") return Math.abs(dx * dy) === 2;
+        if (k === "p") return Math.abs(dx) === 1 && dy === 1;
+        const straight = dx === 0 || dy === 0;
+        const diagonal = Math.abs(dx) === Math.abs(dy);
+        if (!(k === "q" ? straight || diagonal : k === "r" ? straight : diagonal)) return false;
+        const n = Math.max(Math.abs(dx), Math.abs(dy));
+        for (let i = 1; i < n; i++) if (board.get(p.x + (Math.sign(dx) * i), p.y + Math.sign(dy) * i)) return false;
+        return true;
+      });
+    for (let round = 0; round < 20; round++) {
+      const board = new Board();
+      for (let i = 0; i < 40; i++) board.set(rand(16) - 8, rand(16) - 8, { color: rand(3) ? "w" : "b", kind: kinds[rand(6)] });
+      for (let x = -9; x <= 9; x++) for (let y = -9; y <= 9; y++) expect(isAttacked(board, x, y, "w")).toBe(slow(board, x, y));
+    }
+  });
+
+  it("stays fast with thousands of pieces", () => {
+    const board = new Board();
+    for (let y = 2; y < 3000; y++) {
+      board.set(-1, y, { color: "w", kind: "p" });
+      board.set(1, y, { color: "w", kind: "p" });
+    }
+    board.set(0, 3000, { color: "w", kind: "q" });
+    board.set(0, 0, { color: "b", kind: "k" });
+    board.set(-50, -50, { color: "w", kind: "k" });
+    const start = performance.now();
+    for (let i = 0; i < 2000; i++) {
+      expect(inCheck(board, "b")).toBe(true);
+      legalMoves(board, "b");
+    }
+    expect(performance.now() - start).toBeLessThan(1000);
+    board.set(0, 1500, { color: "w", kind: "n" });
+    expect(inCheck(board, "b")).toBe(false);
   });
 });

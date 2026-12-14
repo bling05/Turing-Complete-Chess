@@ -1,14 +1,21 @@
-export type Instr =
-  | { op: "inc" | "dec"; reg: string; line: number }
-  | { op: "jz" | "jneg"; reg: string; target: number; line: number }
-  | { op: "jmp"; target: number; line: number }
-  | { op: "halt"; line: number };
+export type Instr = (
+  | { op: "inc" | "dec"; reg: string }
+  | { op: "jz" | "jneg"; reg: string; target: number }
+  | { op: "jmp"; target: number }
+  | { op: "halt" }
+) & { line: number; operation?: number };
+
+// A named piece of work, like "add b into a", and the registers it touches.
+export type Operation = { label: string; regs: string[]; parent?: number };
 
 export type Program = {
   instrs: Instr[];
   vars: string[];
   temps: string[];
   plot: string[];
+  operations?: Operation[];
+  // dec stops at 0.
+  unsigned?: boolean;
 };
 
 export type MachineState = {
@@ -34,7 +41,7 @@ export function step(program: Program, state: MachineState) {
       state.pc++;
       break;
     case "dec":
-      state.regs[instr.reg]--;
+      if (!program.unsigned || state.regs[instr.reg] > 0) state.regs[instr.reg]--;
       state.pc++;
       break;
     case "jz":

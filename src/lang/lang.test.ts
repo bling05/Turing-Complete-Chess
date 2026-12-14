@@ -213,3 +213,27 @@ describe("random programs match the reference interpreter", () => {
     );
   });
 });
+
+describe("unsigned code for the machine view", () => {
+  it.each(examples.filter((e) => e.id !== "circle").map((e) => [e.id, e.source]))("%s ends the same", (_, source) => {
+    const signed = run(compile(source));
+    const program = compile(source, { shadows: false, unsigned: true });
+    expect(program.instrs.some((i) => i.op === "jneg")).toBe(false);
+    expect(program.temps.some((t) => t.endsWith("'"))).toBe(false);
+    const unsigned = run(program);
+    for (const name of program.vars) expect(unsigned.regs[name]).toBe(signed.regs[name]);
+  });
+
+  it("stops at zero", () => {
+    const state = run(compile("x = 3\nx -= 5\ny = 2 - 7", { unsigned: true }));
+    expect(state.regs.x).toBe(0);
+    expect(state.regs.y).toBe(0);
+  });
+
+  it("labels operations with the registers they touch", () => {
+    const program = compile("a = 2\nb = 3\na += b", { shadows: false, unsigned: true });
+    const add = program.operations!.find((o) => o.label === "add b into a")!;
+    expect(add.regs).toEqual(expect.arrayContaining(["a", "b"]));
+    expect(program.instrs.some((i) => i.operation !== undefined && program.operations![i.operation].label === "add b into a")).toBe(true);
+  });
+});
