@@ -4,9 +4,12 @@ import type { MachineRun } from "../sim/machineRun";
 import { FENCE_X, stationX, towerValue, WALKER_ROW } from "../sim/machineStage";
 import { CARD_ROW, counterSquare, currentRoom, ProgramRun, ROOM_WIDTH, roomX, SHELF_ROW } from "../sim/programRun";
 import type { Run } from "../sim/run";
+import { UNIT } from "../sim/stage";
 
 // What a piece is for, shown when the pointer is over it.
 export type Role = { title: string; job: string };
+
+const WAIT: Role = { title: "wait", job: "Makes a spare move when White needs Black to move first." };
 
 const MEANINGS = { add: "add", subtract: "subtract", clear: "set to 0", test: "check if it's 0", jump: "go to another step", stalemate: "stalemate", checkmate: "checkmate" };
 
@@ -39,7 +42,8 @@ export function machineRole(run: MachineRun, board: Board, square: Square): Role
     }
     if (x >= roomX(run.stations.length, 1) - 4 && y >= SHELF_ROW) return stepRole(run, board, square);
   }
-  if (!piece || piece.kind === "k") return undefined;
+  if (!piece) return undefined;
+  if (piece.kind === "k") return piece.color === "w" ? WAIT : { title: "zero flag", job: "His only legal move shows if a variable is 0: left for yes, right for no." };
   if (piece.kind === "r") {
     if (x === FENCE_X) return { title: "fence", job: `Guards the row ${y > 0 ? "above" : "below"} the king, so he stays in his corridor.` };
     return y === WALKER_ROW ? { title: "carriage", job: "Keeps the king between two columns and walks him from tower to tower." } : undefined;
@@ -61,7 +65,13 @@ export function machineRole(run: MachineRun, board: Board, square: Square): Role
 
 export function graphRole(run: Run, board: Board, { x, y }: Square): Role | undefined {
   const piece = board.get(x, y);
-  if (!piece || piece.kind === "k") return undefined;
+  if (!piece) return undefined;
+  if (piece.kind === "k") {
+    if (piece.color === "w") return WAIT;
+    const [across, up] = run.program.plot;
+    const values = [across && `${displayName(across)} = ${Math.floor(x / UNIT)}`, up && up !== across && `${displayName(up)} = ${Math.floor(y / UNIT)}`].filter(Boolean);
+    return { title: `var values: ${values.join(", ")}`, job: "How far across and how far up he is are the numbers." };
+  }
   if (piece.kind === "r") return { title: "container", job: "One of six that box the king in and move him one step at a time." };
   const held = run.laneAt({ x, y });
   return held && { title: `var value: ${displayName(held.reg)} = ${held.value}`, job: "The knight's distance down its lane is the number." };

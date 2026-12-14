@@ -9,10 +9,9 @@ import { graphRole, machineRole, type Role } from "./pieceRoles";
 
 const STEPS = 60;
 
-// Fails if any piece but a king has no description.
+// Fails if any piece has no description.
 function checkAll(board: Board, role: (square: { x: number; y: number }) => Role | undefined) {
   for (const { x, y, piece } of board.pieces()) {
-    if (piece.kind === "k") continue;
     expect(role({ x, y }), `${piece.color}${piece.kind} at ${x},${y}`).toBeDefined();
   }
 }
@@ -42,6 +41,7 @@ test("values and endings are described", () => {
   graph.runToEnd();
   const knights = graph.stage.board.pieces("w").filter((p) => p.piece.kind === "n").map((p) => graphRole(graph, graph.stage.board, p)!.title);
   expect(knights).toContain("var value: c = -4");
+  expect(graphRole(graph, graph.stage.board, graph.stage.board.kings.b!)!.title).toBe("var values: a = 3, b = 2");
 
   for (const ending of ["", "stalemate()\n"]) {
     const { program } = machineProgram("a = 3\nb = 2\n" + ending);
