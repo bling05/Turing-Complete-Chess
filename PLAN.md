@@ -2,7 +2,7 @@
 
 A website where you write a small program and watch a chess king carry it out on an infinite board. Every Black move is forced by the rules of chess. Checkmate means the program finished.
 
-Status: planning. Nothing is built yet.
+Status: milestones 0 to 10 are built and live.
 
 ## 1. Goals
 
@@ -90,16 +90,16 @@ The program ending is the checkmate, so there is no `halt` to write.
 
 ### Version 1 features
 
-- **Numbers:** whole numbers, 0 and up. Subtraction stops at 0 (5 − 8 = 0). This is the one place it differs from real Python.
+- **Numbers:** whole numbers, including negatives. Arithmetic matches real Python, so -7 // 2 is -4.
 - **Statements:** `=`, `+=`, `-=`, `while`, `if` / `elif` / `else`, `for i in range(N):`, `plot(a, b)`.
-- **Math:** `+` and `-` between variables and constants; `*`, `//` and `%` by a constant. `/` also works and means the same as `//`, since only whole numbers exist.
+- **Math:** `+`, `-` and `*` between variables and constants; `//` and `%` by a positive constant. `/` also works and means the same as `//`, since only whole numbers exist.
 - **Comparisons:** `==`, `!=`, `<`, `<=`, `>`, `>=`, plus `and`, `or`, `not`.
 - **Errors:** plain-English messages with line numbers, such as "line 4: can only multiply by a fixed number, like 3 * n".
 
 ### Added later
 
-- **Negative numbers** (needed for the circle): the king walks left of and below its starting square, and knight lanes get a second direction for values below zero.
-- **`*` between two variables** (needed for square-root search).
+- **Negative numbers** (done): the machine gained a "jump if negative" instruction, knight lanes have a second track for values below zero, and the parked White pieces sit below and left of everywhere the king goes.
+- **`*` between two variables** (done).
 
 ### Raw mode
 
@@ -250,11 +250,11 @@ Each milestone ends with something that works.
 | 3 | Board view and gadget editor | pan and zoom work with mouse and touch; a dev page lets you place pieces and see Black's legal moves live (done) |
 | 4 | Gadgets | every gadget in section 2 passes its tests (done) |
 | 5 | Compile and play | "addition" plays end to end; random-program tests pass (done) |
-| 6 | Playground | editor, errors, controls, timeline, variables panel with lane gauges, raw toggle, share links; works on a phone (done, except lane gauges) |
+| 6 | Playground | editor, errors, controls, timeline, variables panel with lane gauges, raw toggle, share links; works on a phone (done, except the raw toggle accepting raw code) |
 | 7 | Home | front page hero, trail, checkmate moment, Layers menu with all overlays, footer (done; the Layers menu has trail, unit grid, axis labels, heat map, code line and why forced) |
 | 8 | Examples page | all v1 examples, with cards (done) |
-| 9 | Later examples | square root search (multiplying two variables), negative numbers, circle, π by area |
-| 10 | Launch polish | About page, speed, README, final check on phones and tablets (About and README done) |
+| 9 | Later examples | square root search (multiplying two variables), negative numbers, circle, π by area (done) |
+| 10 | Launch polish | About page, speed, README, final check on phones and tablets (done) |
 
 Milestones 1 to 3 don't depend on each other much and can move quickly. Milestone 4 is where the real thinking happens.
 
