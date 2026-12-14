@@ -3,7 +3,7 @@ import { initialState, run, step, type MachineState, type Program } from "../lan
 import { MachineStage } from "./machineStage";
 
 const PROBE_STEPS = 5_000_000;
-export const MAX_MACHINE_PLIES = 5_000_000;
+const MAX_MACHINE_PLIES = 5_000_000;
 
 // A tower for one register. A register that goes below zero has two: one
 // counts up from 0, the other counts down. At most one is off its dock.
@@ -179,7 +179,7 @@ export class MachineRun {
   }
 }
 
-export type MachineCheck = { program?: Program; plies: number; reason?: string };
+type MachineCheck = { program?: Program; plies: number; reason?: string };
 
 // How many moves the board will take, counted without a board.
 function countPlies(program: Program, plan: Layout) {

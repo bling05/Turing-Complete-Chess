@@ -40,7 +40,7 @@ export default function About() {
       <p>At the end, two bishops dive in from the right. Each covers one of the king's two squares, so it's checkmate. For stalemate(), only one comes.</p>
       <p>It's offered for programs that aren't too long to play.</p>
 
-      <h2>The honest version</h2>
+      <h2>What is scripted and what is forced</h2>
       <p>
         White's moves are scripted by the program, and every Black move is forced. Nobody is choosing good moves; the
         rules of chess just leave no other choice. In the Machine view, every zero check is also decided by the position. The tests check every move of every example: each is legal, and each Black move is the only one it had.

@@ -1,6 +1,7 @@
+import { useRef } from "react";
 import QueensBoard from "./QueensBoard";
 
-export type VisualKind = "queens" | "golden" | "gcd" | "pi" | "beaver" | "sqrt";
+export type VisualKind = "queens" | "golden" | "gcd" | "pi" | "beaver" | "search" | "path";
 
 export const QUEEN_FILES = ["a", "b", "c", "d", "e", "f"];
 
@@ -11,7 +12,8 @@ export const NEEDS: Record<VisualKind, string[]> = {
   gcd: ["a", "b"],
   pi: ["r", "x", "y", "inside"],
   beaver: ["left", "right", "state", "steps"],
-  sqrt: ["n", "low", "high"],
+  search: ["secret", "low", "high"],
+  path: ["x", "y"],
 };
 
 const PHI = (1 + Math.sqrt(5)) / 2;
@@ -26,10 +28,12 @@ type Props = {
   // A variable's value after an earlier step, and how many steps have run.
   history: (name: string, step: number) => number;
   step: number;
+  // Where the path picture starts.
+  from?: number;
 };
 
 // A picture of what one example is working out, drawn beside the board.
-export default function Visual({ kind, get, history, step }: Props) {
+export default function Visual({ kind, get, history, step, from = 0 }: Props) {
   switch (kind) {
     case "queens":
       return <QueensBoard files={QUEEN_FILES} ranks={QUEEN_FILES.map(get)} />;
@@ -41,8 +45,10 @@ export default function Visual({ kind, get, history, step }: Props) {
       return <Pi get={get} />;
     case "beaver":
       return <Beaver get={get} />;
-    case "sqrt":
-      return <SquareRoot get={get} />;
+    case "search":
+      return <Search get={get} history={history} step={step} />;
+    case "path":
+      return <Path history={history} step={step} from={from} />;
   }
 }
 
@@ -185,28 +191,65 @@ function Beaver({ get }: { get: (name: string) => number }) {
   );
 }
 
-// The search range closing in on the square root.
-function SquareRoot({ get }: { get: (name: string) => number }) {
-  const n = get("n");
+// The range low to high closing in on the secret.
+function Search({ get, history, step }: Part) {
+  const secret = get("secret");
   const low = get("low");
   const high = get("high");
-  if (n <= 0) return null;
-  const at = (v: number) => (Math.min(Math.max(v, 0), n) / n) * 100;
-  const root = Math.sqrt(n);
+  let top = high;
+  for (let i = 0; i <= 40; i++) top = Math.max(top, history("high", Math.round((i / 40) * step)));
+  if (top <= 0) return null;
+  const at = (v: number) => (Math.min(Math.max(v, 0), top) / top) * 100;
   return (
-    <svg className="visual" viewBox="-4 -14 108 36" aria-label="The range low to high around the square root">
-      <text x={0} y={-5} fontSize={7} fill={TEXT}>
-        low = {low}, high = {high}, √{n} ≈ {root.toFixed(2)}
+    <svg className="visual" viewBox="-4 -14 108 36" aria-label="The range low to high around the secret">
+      <text x={0} y={-5} fontSize={6} fill={TEXT}>
+        low {low}, high {high}, secret {secret}
       </text>
       <line x1={0} x2={100} y1={8} y2={8} stroke="#404040" strokeWidth={1} />
       <rect x={at(low)} y={3} width={Math.max(at(high) - at(low), 0.6)} height={10} fill="rgba(54, 146, 231, 0.45)" stroke={ACCENT} strokeWidth={0.6} />
-      <line x1={at(root)} x2={at(root)} y1={1} y2={15} stroke={GOLD} strokeWidth={0.8} />
+      <line x1={at(secret)} x2={at(secret)} y1={1} y2={15} stroke={GOLD} strokeWidth={0.8} />
       <text x={0} y={20} fontSize={5} fill={TEXT}>
         0
       </text>
       <text x={100} y={20} fontSize={5} textAnchor="end" fill={TEXT}>
-        {n}
+        {top}
       </text>
+    </svg>
+  );
+}
+
+// The x, y path so far, for the machine view where no king draws it. Points
+// are kept between frames so each frame only reads the new steps.
+function Path({ history, step, from = 0 }: Pick<Part, "history" | "step" | "from">) {
+  const cache = useRef({ from: -1, step: 0, points: [] as number[] });
+  if (cache.current.from !== from || step < cache.current.step) {
+    cache.current = { from, step: from, points: [history("x", from), history("y", from)] };
+  }
+  const { points } = cache.current;
+  for (let s = cache.current.step + 1; s <= step; s++) {
+    const x = history("x", s);
+    const y = history("y", s);
+    if (x !== points[points.length - 2] || y !== points[points.length - 1]) points.push(x, y);
+  }
+  cache.current.step = Math.max(step, from);
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (let i = 0; i < points.length; i += 2) {
+    minX = Math.min(minX, points[i]);
+    maxX = Math.max(maxX, points[i]);
+    minY = Math.min(minY, points[i + 1]);
+    maxY = Math.max(maxY, points[i + 1]);
+  }
+  const size = Math.max(maxX - minX, maxY - minY, 1);
+  const pad = size * 0.06;
+  const line = points.map((v, i) => (i % 2 ? maxY - v : v - minX)).join(" ");
+  const last = points.length - 2;
+  return (
+    <svg className="visual" viewBox={`${-pad} ${-pad} ${maxX - minX + 2 * pad} ${maxY - minY + 2 * pad}`} aria-label="The path drawn so far">
+      <polyline points={line} fill="none" stroke={ACCENT} strokeWidth={size / 120} strokeLinejoin="round" />
+      <circle cx={points[last] - minX} cy={maxY - points[last + 1]} r={size / 50} fill={GOLD} />
     </svg>
   );
 }

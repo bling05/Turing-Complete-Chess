@@ -5,11 +5,11 @@ import { MoveList } from "./moves";
 // The machine view's layout. The Black king walks along row 0, the corridor.
 // Station r sits at corridor column K = 8r and holds one register: a White
 // queen in a tube of pawns, whose height is the register's value.
-export const STATION_GAP = 8;
+const STATION_GAP = 8;
 export const FENCE_X = -24;
 const WHITE_KING = { x: FENCE_X, y: -20 };
 export const WALKER_ROW = -3;
-export const BISHOP_ROW = -4;
+const BISHOP_ROW = -4;
 const DOCK: Offset = [-3, 4];
 const SHUTTER_1 = { closed: [-1, 3] as Offset, open: [1, 4] as Offset };
 const SHUTTER_2 = { closed: [-2, 3] as Offset, open: [-4, 4] as Offset };

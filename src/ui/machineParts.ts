@@ -11,7 +11,7 @@ const OUTER = "rgba(232, 140, 210, 0.9)";
 const RAY = "rgba(255, 70, 70, 0.8)";
 
 // A register's value, read from where its queen stands.
-export function towerValue(board: Board, station: number): number {
+function towerValue(board: Board, station: number): number {
   const k = stationX(station);
   const queen = board.occupied("col", k - 1).find((y) => y >= 4 && board.get(k - 1, y)?.kind === "q");
   return queen === undefined ? 0 : queen - 3;

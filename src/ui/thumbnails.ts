@@ -16,6 +16,9 @@ export function thumbnail(source: string, files?: string[]): Thumbnail {
   }
   const [xName, yName] = program.plot;
   const read = (): [number, number] => [state.regs[xName] ?? 0, -(state.regs[yName] ?? 0)];
+  // Skip the setup before plot(), so the picture starts where the drawing does.
+  const plotLine = program.plotLine ?? 0;
+  while (!state.halted && state.steps < MAX_STEPS && program.instrs[state.pc].line <= plotLine) step(program, state);
   const points = [read()];
   while (!state.halted && state.steps < MAX_STEPS) {
     step(program, state);

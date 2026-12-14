@@ -1,4 +1,4 @@
-export type ArithOp = "+" | "-" | "*" | "//" | "%";
+type ArithOp = "+" | "-" | "*" | "//" | "%";
 export type CompareOp = "==" | "!=" | "<" | "<=" | ">" | ">=";
 
 export type Expr =

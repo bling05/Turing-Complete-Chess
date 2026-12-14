@@ -45,7 +45,7 @@ export default function App() {
             About
           </a>
           <a href="https://github.com/bling05/Turing-Complete-Chess" target="_blank" rel="noreferrer">
-            ★ GitHub
+            GitHub
           </a>
         </nav>
       </header>

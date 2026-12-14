@@ -9,9 +9,9 @@ White's moves are scripted by the program, and every Black move is forced. When 
 ## Features
 
 - Python-style code editor with whole numbers, including negatives
-- Examples: addition, doubling, divisibility, the golden ratio, GCD, square root search, a circle, π by area, six queens, the dragon curve and a busy beaver
+- Examples: addition, doubling, divisibility, the golden ratio, GCD, binary search, a circle, π by area, six queens, the dragon curve and a busy beaver
 - A ? button on each example that explains how it works
-- Live pictures for some examples: the six queens on a small board, Euclid's squares for GCD, the π area filling in, the busy beaver's tape and more
+- Live pictures for some examples: the six queens on a small board, Euclid's squares for GCD, the π area filling in, the busy beaver's tape, and the drawing beside the Machine view for the circle and dragon curve
 - A Machine view where each variable is a queen in a tower and the board decides every zero test
 - Negative numbers in the Machine view, using a second tower that counts down
 - Programs can end in checkmate or stalemate, so the game itself can answer yes or no

@@ -88,7 +88,7 @@ function exprText(e: Expr): string {
   }
 }
 
-export type CompileOptions = {
+type CompileOptions = {
   // Give each plotted variable a copy that reads use, so the king only moves on real changes.
   shadows?: boolean;
   // Values stop at 0, as the machine view's registers can't go below it.
@@ -543,5 +543,5 @@ export function compile(source: string, { shadows = true, unsigned = false }: Co
     }
   }
   temps.push(...[...plotted].map(shadow));
-  return { instrs, vars, temps, plot: plotNames, operations, unsigned };
+  return { instrs, vars, temps, plot: plotNames, plotLine: plot?.line, operations, unsigned };
 }

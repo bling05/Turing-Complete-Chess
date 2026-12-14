@@ -71,6 +71,15 @@ function Sparkline({ timeline, index, end }: { timeline: Timeline; index: number
   );
 }
 
+// The step just before the first instruction after the plot line, so a
+// drawing of the path skips the setup.
+function pathStart(timeline: Timeline) {
+  const { plotLine } = timeline.program;
+  if (plotLine === undefined) return 0;
+  for (let s = 1; s < timeline.steps; s++) if (timeline.lines.at(s) > plotLine) return s - 1;
+  return 0;
+}
+
 export default function Viewer({
   program: graphProgram,
   machine,
@@ -360,12 +369,13 @@ export default function Viewer({
         />
         <Confetti burst={stalemate ? 0 : endedAt} />
         {readout && view === "graph" && <div className="readout">{readout(namedValues)}</div>}
-        {visual && NEEDS[visual].every((name) => program.vars.includes(name)) && (
+        {visual && (visual !== "path" || view === "machine") && NEEDS[visual].every((name) => program.vars.includes(name)) && (
           <Visual
             kind={visual}
             get={(name) => timeline.valueAt(settledStep, program.vars.indexOf(name))}
             history={(name, s) => timeline.valueAt(timeline.settled(Math.min(Math.max(s, 0), timeline.steps - 1)), program.vars.indexOf(name))}
             step={settledStep}
+            from={visual === "path" ? pathStart(timeline) : 0}
           />
         )}
         {finished && <div className="banner">{stalemate ? "Stalemate!" : "Checkmate!"}</div>}

@@ -13,6 +13,8 @@ export type Program = {
   vars: string[];
   temps: string[];
   plot: string[];
+  // The line of the plot statement, where a drawing of the path starts.
+  plotLine?: number;
   operations?: Operation[];
   // dec stops at 0.
   unsigned?: boolean;

@@ -5,7 +5,7 @@ import { IntList } from "./moves";
 import { Run } from "./run";
 
 const CHECKPOINT_EVERY = 1024;
-export const MAX_MOVES = 5_000_000;
+const MAX_MOVES = 5_000_000;
 
 export type View = "graph" | "machine";
 

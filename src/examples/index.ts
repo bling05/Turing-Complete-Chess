@@ -8,7 +8,7 @@ import gcd from "./gcd.py?raw";
 import goldenRatio from "./golden-ratio.py?raw";
 import pi from "./pi.py?raw";
 import sixQueens from "./six-queens.py?raw";
-import squareRoot from "./square-root.py?raw";
+import binarySearch from "./binary-search.py?raw";
 
 import type { View } from "../sim/timeline";
 import type { VisualKind } from "../ui/Visual";
@@ -103,18 +103,18 @@ export const examples: Example[] = [
     ],
   },
   {
-    id: "square-root",
-    title: "Square root search",
-    summary: "Halving the gap between low and high finds the square root of 200.",
-    source: squareRoot,
+    id: "binary-search",
+    title: "Binary search",
+    summary: "Finds a secret number from 0 to 255 in 8 guesses.",
+    source: binarySearch,
     views: both,
     opens: "machine",
-    visual: "sqrt",
+    visual: "search",
     explain: [
-      "Finds the whole-number square root of 200 by guessing.",
-      "low starts too small and high too big. Each round tries the middle and keeps whichever half the answer is in.",
-      "It ends with low = 14, since 14 × 14 = 196 and 15 × 15 = 225.",
-      "Every multiply is a loop of single steps, so this takes about 3.5 million moves on the machine.",
+      "Finds the secret number 173 by guessing, like a game of higher or lower.",
+      "Each guess is low + step, the middle of the range. The half without the secret is thrown away, and step is halved.",
+      "8 guesses are enough for 256 numbers, since halving 256 eight times leaves 1.",
+      "Even the comparison is a loop of single steps, since the machine can only add 1, take away 1 and check for 0.",
     ],
   },
   {
@@ -124,6 +124,7 @@ export const examples: Example[] = [
     source: circle,
     views: both,
     opens: "machine",
+    visual: "path",
     explain: [
       "Draws a circle with only adding and dividing, using a trick from early computer graphics.",
       "Each step nudges x by a little of y, then y by a little of the new x. The point goes round and comes back to where it started.",
@@ -133,13 +134,14 @@ export const examples: Example[] = [
   {
     id: "pi",
     title: "π by area",
-    summary: "The king fills a quarter circle, and the squares it covers come to about 100 × π.",
+    summary: "The king walks the edge of a quarter circle, and the squares inside come to about 100 × π.",
     source: pi,
     views: both,
     opens: "machine",
     visual: "pi",
     explain: [
       "Counts the squares inside a quarter circle of radius 20, row by row.",
+      "x is the width of the current row. Going up a row, x steps in until it's back inside the circle, so the king walks the circle's edge.",
       "A quarter circle's area is π × 20 × 20 ÷ 4, so the count comes out near 100 × π.",
       "It ends with inside = 316, close to 100 × π ≈ 314.",
     ],
@@ -147,13 +149,15 @@ export const examples: Example[] = [
   {
     id: "dragon-curve",
     title: "Dragon curve",
-    summary: "The king draws a fractal you get by folding paper in half again and again.",
+    summary: "The king draws the famous Heighway dragon fractal.",
     source: dragonCurve,
-    views: ["graph"],
+    views: both,
     opens: "graph",
+    visual: "path",
     explain: [
       "Fold a strip of paper in half eight times, unfold it, and open every crease to a right angle. The shape is the dragon curve.",
-      "Turn number n is left or right depending on n in binary: drop its trailing zeros and see whether what's left is 1 or 3 more than a multiple of 4.",
+      "Turn number n is left or right depending on n in binary: find its lowest 1, and look at the bit just above it.",
+      "The step number is kept as 8 bits, b0 to b7, that count up like an odometer. Working it out from a plain number would take 2 million moves instead of 24 thousand.",
       "The king walks all 256 segments in one unbroken path, and never goes over the same stretch twice.",
     ],
   },

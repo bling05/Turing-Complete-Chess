@@ -36,11 +36,11 @@ describe("examples", () => {
     "divisible-by-3": { n: 0, steps: 7 },
     "golden-ratio": { a: 1597, b: 2584, i: 7 },
     gcd: { a: 6, b: 6 },
-    "square-root": { n: 200, low: 14, high: 15, mid: 14 },
+    "binary-search": { secret: 173, low: 173, high: 174, step: 0 },
     circle: { x: 64, y: 0, steps: 50, below: 1 },
-    pi: { r: 20, inside: 316, x: 4, y: 20, room: 0 },
+    pi: { r: 20, inside: 316, x: 4, y: 20, gap: -40 },
     "six-queens": { done: 1, a: 2, b: 4, c: 6, d: 1, e: 3, f: 5 },
-    "dragon-curve": { x: 32, y: 0, dx: -1, dy: 0, n: 256, k: 1, t: 0 },
+    "dragon-curve": { x: 32, y: 0, dx: -1, dy: 0, b0: 1, b1: 1, b2: 1, b3: 1, b4: 1, b5: 1, b6: 1, b7: 1, more: 0, turn: 0, t: 0 },
     "busy-beaver": { left: 0, right: 0, state: 0, steps: 14, bit: 1, go: 1, ones: 6 },
   };
 
@@ -218,7 +218,7 @@ describe("random programs match the reference interpreter", () => {
 });
 
 describe("unsigned code for the machine view", () => {
-  it.each(examples.filter((e) => e.id !== "circle" && e.id !== "dragon-curve").map((e) => [e.id, e.source]))("%s ends the same", (_, source) => {
+  it.each(examples.filter((e) => !["circle", "dragon-curve", "pi"].includes(e.id)).map((e) => [e.id, e.source]))("%s ends the same", (_, source) => {
     const signed = run(compile(source));
     const program = compile(source, { shadows: false, unsigned: true });
     expect(program.instrs.some((i) => i.op === "jneg")).toBe(false);
