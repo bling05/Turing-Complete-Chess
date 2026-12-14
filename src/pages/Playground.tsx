@@ -7,6 +7,7 @@ import { isRaw, parseRaw } from "../lang/raw";
 import { machineProgram } from "../sim/machineRun";
 import type { View } from "../sim/timeline";
 import CodeEditor from "../ui/CodeEditor";
+import ExampleHelp from "../ui/ExampleHelp";
 import Viewer from "../ui/Viewer";
 
 function encode(source: string): string {
@@ -60,6 +61,9 @@ export default function Playground() {
   const [showRaw, setShowRaw] = useState(false);
   const [view, setView] = useState(startingView);
   const [copied, setCopied] = useState(false);
+  const [exampleId, setExampleId] = useState(() => examples.find((e) => e.source === source)?.id);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const shownExample = examples.find((e) => e.id === exampleId);
 
   const onLine = useCallback((line: number | undefined) => setRunningLine(line), []);
 
@@ -73,6 +77,7 @@ export default function Playground() {
     setSource(example.source);
     setCompiled(tryCompile(example.source));
     setView(example.opens);
+    setExampleId(id);
   }
 
   async function share() {
@@ -99,6 +104,11 @@ export default function Playground() {
               </option>
             ))}
           </select>
+          {shownExample && (
+            <button className={helpOpen ? "active" : undefined} onClick={() => setHelpOpen(!helpOpen)} aria-label="How this example works" title="How this example works">
+              ?
+            </button>
+          )}
           <button onClick={share}>{copied ? "Link copied" : "Share"}</button>
           <label>
             <input type="checkbox" checked={showRaw} onChange={(e) => setShowRaw(e.target.checked)} /> Raw instructions
@@ -119,6 +129,7 @@ export default function Playground() {
       <div className="viewer-pane">
         {"program" in compiled ? <Viewer program={compiled.program} machine={compiled.machine} view={view} onViewChange={setView} source={source} showRaw={showRaw} onLine={onLine} /> : <div className="empty">Fix the error to run the program.</div>}
       </div>
+      {helpOpen && shownExample && <ExampleHelp example={shownExample} onClose={() => setHelpOpen(false)} />}
     </div>
   );
 }

@@ -78,7 +78,6 @@ function checkEnd(run: MachineRun) {
 describe("programs on the machine", () => {
   it("is offered for the logic examples", () => {
     const offered = examples.filter((e) => machineProgram(e.source).program).map((e) => e.id);
-    expect(offered).toEqual(examples.map((e) => e.id));
     expect(examples.filter((e) => e.views.includes("machine")).map((e) => e.id)).toEqual(offered);
     for (const e of examples) expect(e.views).toContain(e.opens);
   });

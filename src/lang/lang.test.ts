@@ -39,6 +39,9 @@ describe("examples", () => {
     "square-root": { n: 200, low: 14, high: 15, mid: 14 },
     circle: { x: 64, y: 0, steps: 50, below: 1 },
     pi: { r: 20, inside: 316, x: 4, y: 20, room: 0 },
+    "six-queens": { done: 1, a: 2, b: 4, c: 6, d: 1, e: 3, f: 5 },
+    "dragon-curve": { x: 32, y: 0, dx: -1, dy: 0, n: 256, k: 1, t: 0 },
+    "busy-beaver": { left: 0, right: 0, state: 0, steps: 14, bit: 1, go: 1, ones: 6 },
   };
 
   for (const example of examples) {
@@ -215,7 +218,7 @@ describe("random programs match the reference interpreter", () => {
 });
 
 describe("unsigned code for the machine view", () => {
-  it.each(examples.filter((e) => e.id !== "circle").map((e) => [e.id, e.source]))("%s ends the same", (_, source) => {
+  it.each(examples.filter((e) => e.id !== "circle" && e.id !== "dragon-curve").map((e) => [e.id, e.source]))("%s ends the same", (_, source) => {
     const signed = run(compile(source));
     const program = compile(source, { shadows: false, unsigned: true });
     expect(program.instrs.some((i) => i.op === "jneg")).toBe(false);

@@ -1,14 +1,18 @@
+import { useState } from "react";
 import { examples } from "../examples";
-import PathPicture from "../ui/PathPicture";
+import ExampleHelp from "../ui/ExampleHelp";
+import PathPicture, { QueensPicture } from "../ui/PathPicture";
 
 export default function Examples() {
+  const [helpId, setHelpId] = useState<string>();
+  const help = examples.find((e) => e.id === helpId);
   return (
     <section>
       <h1>Examples</h1>
       <div className="cards">
         {examples.map((example) => (
           <article key={example.id} className="card">
-            <PathPicture source={example.source} />
+            {example.files ? <QueensPicture source={example.source} files={example.files} /> : <PathPicture source={example.source} />}
             <h2>{example.title}</h2>
             <p>{example.summary}</p>
             <div className="views">
@@ -17,12 +21,18 @@ export default function Examples() {
               ))}
             </div>
             <pre>{example.source}</pre>
-            <a className="button" href={`#/playground?example=${example.id}`}>
-              Open in Playground
-            </a>
+            <div className="row">
+              <a className="button" href={`#/playground?example=${example.id}`}>
+                Open in Playground
+              </a>
+              <button onClick={() => setHelpId(example.id)} aria-label={`How ${example.title} works`} title="How it works">
+                ?
+              </button>
+            </div>
           </article>
         ))}
       </div>
+      {help && <ExampleHelp example={help} onClose={() => setHelpId(undefined)} />}
     </section>
   );
 }

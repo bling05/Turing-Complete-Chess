@@ -171,9 +171,9 @@ export class Stage {
   }
 
   // Both pocket squares must leave Black exactly one move: to the other one.
-  private pocketHolds(board: Board): boolean {
+  private pocketHolds(board: Board, pocket = this.pocket): boolean {
     const king = board.kings.b!;
-    const squares = [this.pocket, { x: this.pocket.x + 1, y: this.pocket.y }];
+    const squares = [pocket, { x: pocket.x + 1, y: pocket.y }];
     const test = board.clone();
     test.set(king.x, king.y, undefined);
     return squares.every((square, i) => {
@@ -184,45 +184,63 @@ export class Stage {
     });
   }
 
+  // Searches on a copy holding just the king and the prison, in a fixed order,
+  // so the plan doesn't depend on the rest of the board. Backtracks when stuck.
   private findTidyPlan(): Move[] {
+    const p = this.pocket;
+    const board = new Board();
+    const king = this.board.kings.b!;
+    board.set(king.x - p.x, king.y - p.y, { color: "b", kind: "k" });
+    const rooks = this.board
+      .pieces("w")
+      .filter((r) => r.piece.kind === "r")
+      .map((r) => ({ x: r.x - p.x, y: r.y - p.y }))
+      .sort((a, b) => a.x - b.x || a.y - b.y);
+    for (const { x, y } of rooks) board.set(x, y, ROOK);
+    const holds = (b: Board) => this.pocketHolds(b, { x: 0, y: 0 });
     const plan: Move[] = [];
-    const targets = REST.map((offset) => this.at([offset.x, offset.y]));
-    const board = this.board.clone();
-    const rooks = () => board.pieces("w").filter((p) => p.piece.kind === "r");
 
-    for (let guard = 0; guard < 20; guard++) {
-      const misplaced = rooks().filter((r) => !targets.some((t) => same(t, r)));
-      if (misplaced.length === 0) return plan;
-      const open = targets.filter((t) => !board.get(t.x, t.y));
-
-      const found = misplaced.some((rook) =>
-        open.some((target) => {
+    const search = (depth: number): boolean => {
+      const placed = (s: Square) => board.get(s.x, s.y)?.kind === "r";
+      const current = board
+        .pieces("w")
+        .map((r) => ({ x: r.x, y: r.y }))
+        .sort((a, b) => a.x - b.x || a.y - b.y);
+      const misplaced = current.filter((r) => !REST.some((t) => same(t, r)));
+      if (misplaced.length === 0) return true;
+      if (depth === 0) return false;
+      for (const rook of misplaced) {
+        for (const target of REST.filter((t) => !placed(t))) {
           const paths = rook.x === target.x || rook.y === target.y ? [[target]] : [[{ x: rook.x, y: target.y }, target], [{ x: target.x, y: rook.y }, target]];
-          return paths.some((path) => {
-            const trial = board.clone();
+          for (const path of paths) {
             let from: Square = rook;
+            let made = 0;
+            let ok = true;
             for (const to of path) {
-              if (!isLegal(trial, { from, to })) return false;
-              trial.move({ from, to });
-              if (!this.pocketHolds(trial)) return false;
-              from = to;
-            }
-            from = rook;
-            for (const to of path) {
+              if (!isLegal(board, { from, to })) {
+                ok = false;
+                break;
+              }
               board.move({ from, to });
-              plan.push({ from: this.relative(from), to: this.relative(to) });
+              plan.push({ from, to });
+              made++;
               from = to;
+              if (!holds(board)) {
+                ok = false;
+                break;
+              }
             }
-            return true;
-          });
-        }),
-      );
-      if (!found) break;
-    }
+            if (ok && search(depth - 1)) return true;
+            for (; made > 0; made--) {
+              const m = plan.pop()!;
+              board.move({ from: m.to, to: m.from });
+            }
+          }
+        }
+      }
+      return false;
+    };
+    if (search(8)) return plan;
     throw new Error("couldn't put the prison rooks back in place");
-  }
-
-  private relative({ x, y }: Square): Square {
-    return { x: x - this.pocket.x, y: y - this.pocket.y };
   }
 }

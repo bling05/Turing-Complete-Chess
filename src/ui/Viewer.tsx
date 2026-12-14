@@ -272,7 +272,7 @@ export default function Viewer({
   // The trail so far and every piece but the parked White king.
   const graphBounds = () => {
     const b = boundsUpTo(ply);
-    for (const { x, y } of board.pieces("w").filter((p) => p.piece.kind !== "k")) {
+    for (const { x, y } of board.pieces("w").filter((p) => p.piece.kind === "r")) {
       b.minX = Math.min(b.minX, x);
       b.maxX = Math.max(b.maxX, x);
       b.minY = Math.min(b.minY, y);

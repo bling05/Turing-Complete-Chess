@@ -42,7 +42,10 @@ export default function Confetti({ burst }: { burst: number }) {
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(frame);
+      ctx.clearRect(0, 0, width, height);
+    };
   }, [burst]);
 
   return <canvas ref={canvasRef} className="confetti" />;

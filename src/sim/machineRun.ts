@@ -12,7 +12,12 @@ type Layout = { stations: Station[]; highest: number[] };
 
 // Puts registers that are used one after another close together, since the
 // king walks between them. Swaps pairs while that shortens the total walk.
-function arrange(order: string[], trips: Map<string, number>): string[] {
+// The program's own variables keep the order they're first used in.
+function arrange(order: string[], trips: Map<string, number>, named: Set<string>): string[] {
+  const keepsOrder = (list: string[]) => {
+    const mine = list.filter((reg) => named.has(reg));
+    return mine.every((reg, i) => reg === order.filter((r) => named.has(r))[i]);
+  };
   const cost = (list: string[]) => {
     let total = 0;
     for (const [pair, count] of trips) {
@@ -30,7 +35,7 @@ function arrange(order: string[], trips: Map<string, number>): string[] {
         const trial = [...best];
         [trial[i], trial[j]] = [trial[j], trial[i]];
         const trialCost = cost(trial);
-        if (trialCost < bestCost) {
+        if (trialCost < bestCost && keepsOrder(trial)) {
           best = trial;
           bestCost = trialCost;
           improved = true;
@@ -70,7 +75,7 @@ function layout(program: Program): Layout & { halted: boolean } {
   }
   const stations: Station[] = [];
   const highest: number[] = [];
-  for (const reg of arrange(order, trips)) {
+  for (const reg of arrange(order, trips, new Set(program.vars))) {
     stations.push({ reg, negative: false });
     highest.push(high.get(reg)!);
     if (low.get(reg)! < 0) {

@@ -37,12 +37,12 @@ export function registerValue(run: MachineRun, board: Board, reg: string): numbe
 // Every gadget: the fences, all the towers and the bishops.
 export function machineBounds(run: MachineRun): Bounds {
   const top = Math.max(...run.stage.highest.map(tubeTop));
-  return { minX: FENCE_X - 1, maxX: stationX(run.stations.length) + 9, minY: WALKER_ROW - 4, maxY: top + 1 };
+  return { minX: FENCE_X - 1, maxX: stationX(run.stations.length) + 13, minY: WALKER_ROW - 4, maxY: top + 1 };
 }
 
-// A first look: the towers, up to a little above where the queens start.
+// A first look: up to six towers, up to a little above where the queens start.
 export function machineStart(run: MachineRun): Bounds {
-  return { minX: -7, maxX: stationX(run.stations.length - 1) + 3, minY: WALKER_ROW - 3, maxY: 19 };
+  return { minX: -7, maxX: Math.min(stationX(run.stations.length - 1) + 3, stationX(5)), minY: WALKER_ROW - 3, maxY: 19 };
 }
 
 type Options = { parts: boolean; rays: boolean; pc?: number };
@@ -126,7 +126,7 @@ export function machineParts(run: MachineRun, board: Board, ply: number, { parts
   const parked = board.get(first.x, first.y)?.kind === "b" || board.get(second.x, second.y)?.kind === "b";
   if (parked) {
     const halting = gadget?.kind === "halt";
-    outlines.push({ minX: first.x, maxX: second.x, minY: first.y, maxY: first.y, label: "bishops", color: halting ? ACTIVE : PART, glow: halting });
+    outlines.push({ minX: first.x - 4, maxX: second.x + 4, minY: first.y - 1, maxY: first.y, label: "halting bishop pair", color: halting ? ACTIVE : PART, glow: halting });
   }
   return { outlines, rays: lines };
 }

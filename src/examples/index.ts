@@ -1,25 +1,169 @@
 import addition from "./addition.py?raw";
+import busyBeaver from "./busy-beaver.py?raw";
 import circle from "./circle.py?raw";
 import divisibleBy3 from "./divisible-by-3.py?raw";
 import doubling from "./doubling.py?raw";
+import dragonCurve from "./dragon-curve.py?raw";
 import gcd from "./gcd.py?raw";
 import goldenRatio from "./golden-ratio.py?raw";
 import pi from "./pi.py?raw";
+import sixQueens from "./six-queens.py?raw";
 import squareRoot from "./square-root.py?raw";
 
 import type { View } from "../sim/timeline";
 
-export type Example = { id: string; title: string; summary: string; source: string; views: View[]; opens: View };
+export type Example = { id: string; title: string; summary: string; source: string; views: View[]; opens: View; explain: string[]; files?: string[] };
 
 const both: View[] = ["graph", "machine"];
 
 export const examples: Example[] = [
-  { id: "addition", title: "Addition", summary: "The king walks a staircase as each unit moves from a to b.", source: addition, views: both, opens: "machine" },
-  { id: "doubling", title: "Doubling", summary: "The king climbs an exponential curve.", source: doubling, views: both, opens: "machine" },
-  { id: "divisible-by-3", title: "Divisible by 3?", summary: "Checkmate means yes, and stalemate means no.", source: divisibleBy3, views: both, opens: "machine" },
-  { id: "golden-ratio", title: "Golden ratio", summary: "Fibonacci points line up along the golden-ratio slope.", source: goldenRatio, views: both, opens: "machine" },
-  { id: "gcd", title: "Greatest common divisor", summary: "Euclid's method takes the smaller number from the bigger until they match.", source: gcd, views: both, opens: "machine" },
-  { id: "square-root", title: "Square root search", summary: "Halving the gap between low and high finds the square root of 200.", source: squareRoot, views: both, opens: "machine" },
-  { id: "circle", title: "Circle", summary: "The king draws a circle, and one lap takes about 16 × π steps.", source: circle, views: both, opens: "machine" },
-  { id: "pi", title: "π by area", summary: "The king fills a quarter circle, and the squares it covers come to about 100 × π.", source: pi, views: both, opens: "machine" },
+  {
+    id: "addition",
+    title: "Addition",
+    summary: "The king walks a staircase as each unit moves from a to b.",
+    source: addition,
+    views: both,
+    opens: "machine",
+    explain: [
+      "Adds 5 and 3 the slow way: take 1 from a and give 1 to b, until a is 0.",
+      "In the Machine view, a and b are queens in towers. Watch a's queen go down and b's go up, one square at a time.",
+      "Each time round the loop, the zero test asks if a is 0 yet. The queen's line leaves the king only one square to step to, and that square picks the branch.",
+      "In the Graph view, the king stands on (a, b), so the run draws a staircase from (5, 3) to (0, 8).",
+    ],
+  },
+  {
+    id: "doubling",
+    title: "Doubling",
+    summary: "The king climbs an exponential curve.",
+    source: doubling,
+    views: both,
+    opens: "machine",
+    explain: [
+      "Doubles a number six times: 1, 2, 4, 8, 16, 32, 64. It's the wheat and chessboard story, one square at a time.",
+      "Doubling is a loop: each unit of value turns into two.",
+      "So each doubling takes twice as many moves as the last, and the Graph view's curve bends sharply upward.",
+    ],
+  },
+  {
+    id: "divisible-by-3",
+    title: "Divisible by 3?",
+    summary: "Checkmate means yes, and stalemate means no.",
+    source: divisibleBy3,
+    views: both,
+    opens: "machine",
+    explain: [
+      "Takes 3 away from n until less than 3 is left. If nothing is left, n was divisible by 3.",
+      "The answer is how the game ends: checkmate means yes, stalemate means no.",
+      "Try changing n to 20 to see the stalemate. At the end, the halting bishop pair comes in: both bishops for checkmate, only one for stalemate.",
+    ],
+  },
+  {
+    id: "golden-ratio",
+    title: "Golden ratio",
+    summary: "Fibonacci points line up along the golden-ratio slope.",
+    source: goldenRatio,
+    views: both,
+    opens: "machine",
+    explain: [
+      "Builds Fibonacci numbers by adding each one to the last: 1, 1, 2, 3, 5, 8, 13 and on.",
+      "Neighbours in the sequence get closer and closer to the golden ratio, about 1.618.",
+      "In the Graph view, every corner of the king's path is a pair of neighbours, so the corners line up along a line of that slope.",
+      "In the Machine view, b's tower ends up about 2,600 squares tall.",
+    ],
+  },
+  {
+    id: "gcd",
+    title: "Greatest common divisor",
+    summary: "Euclid's method takes the smaller number from the bigger until they match.",
+    source: gcd,
+    views: both,
+    opens: "machine",
+    explain: [
+      "Euclid's method from about 300 BC: keep taking the smaller number from the bigger one until they're equal.",
+      "84 and 30 end at 6, the biggest number that divides both.",
+      "Even comparing a with b is a loop of single steps, since the machine can only add 1, take away 1 and check for 0.",
+    ],
+  },
+  {
+    id: "square-root",
+    title: "Square root search",
+    summary: "Halving the gap between low and high finds the square root of 200.",
+    source: squareRoot,
+    views: both,
+    opens: "machine",
+    explain: [
+      "Finds the whole-number square root of 200 by guessing.",
+      "low starts too small and high too big. Each round tries the middle and keeps whichever half the answer is in.",
+      "It ends with low = 14, since 14 × 14 = 196 and 15 × 15 = 225.",
+      "Every multiply is a loop of single steps, so this takes about 3.5 million moves on the machine.",
+    ],
+  },
+  {
+    id: "circle",
+    title: "Circle",
+    summary: "The king draws a circle, and one lap takes about 16 × π steps.",
+    source: circle,
+    views: both,
+    opens: "machine",
+    explain: [
+      "Draws a circle with only adding and dividing, using a trick from early computer graphics.",
+      "Each step nudges x by a little of y, then y by a little of the new x. The point goes round and comes back to where it started.",
+      "x and y go below zero, so in the Machine view each has a second tower that counts down.",
+    ],
+  },
+  {
+    id: "pi",
+    title: "π by area",
+    summary: "The king fills a quarter circle, and the squares it covers come to about 100 × π.",
+    source: pi,
+    views: both,
+    opens: "machine",
+    explain: [
+      "Counts the squares inside a quarter circle of radius 20, row by row.",
+      "A quarter circle's area is π × 20 × 20 ÷ 4, so the count comes out near 100 × π.",
+      "It ends with inside = 316, close to 100 × π ≈ 314.",
+    ],
+  },
+  {
+    id: "six-queens",
+    title: "Six queens",
+    summary: "Queens search for a way to place six queens that don't attack each other.",
+    source: sixQueens,
+    views: ["machine"],
+    opens: "machine",
+    files: ["a", "b", "c", "d", "e", "f"],
+    explain: [
+      "The queens puzzle on a 6 × 6 board: place six queens so that no two share a rank, file or diagonal.",
+      "Each variable is a file, a to f, and its value is the queen's rank. Placing each queen, the program checks it against the ones before, and backs up when nothing fits.",
+      "The towers are themselves queens. When it ends, their heights read 2, 4, 6, 1, 3, 5: queens on a2, b4, c6, d1, e3 and f5, which is a solution.",
+      "So queens on an infinite board solve a puzzle about queens on a small one.",
+    ],
+  },
+  {
+    id: "dragon-curve",
+    title: "Dragon curve",
+    summary: "The king draws a fractal you get by folding paper in half again and again.",
+    source: dragonCurve,
+    views: ["graph"],
+    opens: "graph",
+    explain: [
+      "Fold a strip of paper in half eight times, unfold it, and open every crease to a right angle. The shape is the dragon curve.",
+      "Turn number n is left or right depending on n in binary: drop its trailing zeros and see whether what's left is 1 or 3 more than a multiple of 4.",
+      "The king walks all 256 segments in one unbroken path, and never goes over the same stretch twice.",
+    ],
+  },
+  {
+    id: "busy-beaver",
+    title: "Busy beaver",
+    summary: "A Turing machine runs inside the chess machine and writes six ones.",
+    source: busyBeaver,
+    views: both,
+    opens: "machine",
+    explain: [
+      "A Turing machine reads and writes 0s and 1s on a tape. The busy beaver is the one that writes the most 1s before stopping, for its number of states.",
+      "This is a 3-state champion. It runs 14 steps and leaves 6 ones.",
+      "The tape is stored as two numbers split at the head, the trick Marvin Minsky used to show counter machines can do anything Turing machines can.",
+      "So a Turing machine runs on a counter machine, which runs on chess.",
+    ],
+  },
 ];

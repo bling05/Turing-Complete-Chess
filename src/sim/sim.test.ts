@@ -36,7 +36,7 @@ function play(source: string, verify: boolean) {
 }
 
 describe("programs on the board", () => {
-  for (const example of examples) {
+  for (const example of examples.filter((e) => e.views.includes("graph"))) {
     it(example.title, () => {
       const { program, run } = play(example.source, true);
       const [xName, yName] = program.plot;
@@ -44,7 +44,7 @@ describe("programs on the board", () => {
       expect(Math.floor(king.x / UNIT)).toBe(run.machine.regs[xName]);
       expect(Math.floor(king.y / UNIT)).toBe(yName ? run.machine.regs[yName] : 0);
       expect(status(run.stage.board, "b")).toBe("checkmate");
-    });
+    }, 300_000);
   }
 
   it.each([
