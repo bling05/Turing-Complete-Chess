@@ -255,6 +255,7 @@ Each milestone ends with something that works.
 | 8 | Examples page | all v1 examples, with cards (done) |
 | 9 | Later examples | square root search (multiplying two variables), negative numbers, circle, π by area (done) |
 | 10 | Launch polish | About page, speed, README, final check on phones and tablets (done) |
+| 11 | Machine view | circuit-board view with register towers, zero-test stations and labelled parts; see section 11 |
 
 Milestones 1 to 3 don't depend on each other much and can move quickly. Milestone 4 is where the real thinking happens.
 
@@ -278,3 +279,106 @@ Milestones 1 to 3 don't depend on each other much and can move quickly. Mileston
 - **Examples:** addition, doubling, divisible by 3, golden ratio and GCD in v1; square root search, circle and π by area later. The golden ratio is the Home hero. No Collatz.
 - **MVP:** milestones 0 to 8, meaning the full site with the five v1 examples.
 - **Commits:** small lowercase commits pushed straight to main. GitHub Pages is turned on once the first deploy works.
+
+## 11. Machine view (next iteration)
+
+A second way to watch a program. The Graph view shows *what* a program computes: the king's path draws the numbers. The Machine view shows *how*: the board is laid out like a circuit, every variable is a visible part, and the board itself decides every branch.
+
+### The idea in one paragraph
+
+A long corridor runs left to right. Above it stands a row of **register towers**, one per variable. Each tower is a White queen in a tube of White pawns, and the queen's height is the variable's value. The Black king is the machine's read/write head. It walks along the corridor to whichever register the program needs. To add 1, the queen steps up her tube. To ask "is it zero?", two knight **shutters** open, and the queen's line of attack decides whether the king's only legal move is left or right. White's moves are still scripted, but the answer to every "is it zero?" now comes from the position, not the script.
+
+### What's different from the Graph view
+
+| | Graph view | Machine view |
+|---|---|---|
+| King's square means | two variable values | which register the head is at |
+| Variables | king position plus knights | a queen tower each, all alike |
+| Branches decided by | the script | the board: a queen's line blocks one way out |
+| Pieces | king, rooks, knights | king, queens, knights, rooks, pawns |
+| Best for | pictures (golden ratio, circle, π) | logic (divisible by 3, GCD, addition) |
+
+### Layout
+
+Coordinates are relative to a station's corridor square K = (0, 0). Station r sits at K = 8r. The corridor is row 0.
+
+| Part | Pieces | Squares | Job |
+|---|---|---|---|
+| Fences | 2 White rooks, far left | rows 1 and −1 | Each attacks its whole row, so the king can only move along row 0. Nothing else may ever stand on rows 1 or −1. |
+| Walkers | 2 White rooks | row −3 | Each attacks one column of the corridor from below. Together they make the king's two-square pocket. |
+| Register tower | 1 White queen | value v ≥ 1: (−1, 3 + v). Value 0: the dock (−3, 4) | Holds the value. |
+| Tube | White pawns | column −2 from row 5 up, column 0 from row 3 up, to the highest value plus 6 | Stops the queen's lines from reaching the corridor. |
+| Shields | White pawns | (−3, 2), (−3, 3), (−4, 3), (−3, 5), (−5, 4) | Stop the dock queen's other lines. |
+| Shutter 1 | White knight | closed (−1, 3), open (1, 4) | Blocks the tower's downward line. |
+| Shutter 2 | White knight | closed (−2, 3), open (−4, 4) | Blocks the dock's diagonal line. |
+| Halt queen | White queen | parked far right on row −3 | Delivers the final checkmate. |
+| White king | — | parked far away | Makes waiting moves, as now. |
+
+Knights and pawns never attack the corridor from where they stand. That's why they're used for shutters, tubes and shields.
+
+### Gadgets
+
+Every gadget below was played on the real engine in a prototype (`.claude/station-prototype.test.ts.txt`). Black had exactly one legal move every turn, for values 0, 1, 2, 3 and 7. The pocket is {P, P + 1}, with walkers at P − 1 and P + 2 on row −3.
+
+| Gadget | White moves, with Black's forced reply after each |
+|---|---|
+| Wait | White king shuffles. King swaps pocket squares. |
+| Walk right (king on P) | front walker P+2 → P+4, king → P+1; back walker P−1 → P, king → P+2; back walker P → P+1, king → P+3. New pocket {P+2, P+3}. |
+| Walk left (king on P+1) | Mirror image: back walker P−1 → P−3, king → P; front walker P+2 → P+1, king → P−1; front walker P+1 → P, king → P−2. *Not yet run in the prototype; check it first.* |
+| Register step (+1 or −1) | Queen moves one square: (−1, 3+v) ↔ (−1, 4+v), or dock (−3, 4) ↔ (−1, 4). King swaps pocket squares. |
+| Zero test (pocket {K, K+1}, king on K) | Shutter 1 opens, king → K+1. Shutter 2 opens, king → K (if the value is 0 this is a check from the dock queen). Back walker K−1 → K−3, king → **K−1 if zero, K+1 if not**. |
+| Zero test, tidy if zero | front walker K+2 → K, king → K−2; shutter 2 closes, king → K−1; shutter 1 closes, king → K−2. Pocket is now {K−2, K−1}. |
+| Zero test, tidy if not zero | shutter 1 closes, king → K; back walker K−3 → K−1, king → K+1; shutter 2 closes, king → K. Pocket {K, K+1}. |
+| Halt (king on P+1) | Halt queen slides along row −3 to P+6, king → P; tempo so the king is on P+1; queen moves up to (P+6, 0). Checkmate. |
+
+Why the zero test is honest: White's three moves are the same whatever the value. If the value is 0, the dock queen's diagonal hits K+1, so the king must go left. Otherwise the tower queen's column hits K−1, so the king must go right.
+
+### Compiling for the machine
+
+- **Registers:** user variables and helper registers, with no plot shadows. Add `compile(source, { shadows: false })`.
+- **Order:** stations in order of each register's first use, which keeps helpers next to their variables and shortens walks.
+- **Instructions:** `inc` and `dec` walk to the station, then do a register step. `jz` walks there, then does the zero test. `jmp` needs no board moves. `halt` runs the halt gadget.
+- **0 and up only:** the station handles values 0 and up. The machine view compiles with the older "stop at 0" arithmetic. That's `subtract`, `divide`, `branch` and the `for` loop from `git show ba04d97^:src/lang/compile.ts`, kept behind an `unsigned` option, with a saturating `dec` in the machine when `program.unsigned` is set. So it has no `jneg`.
+- **When it's offered:** the view is available only when the unsigned run and the normal run end with the same user variables, and the run fits the move limit. Today that's addition, doubling, divisible by 3, GCD and golden ratio. The circle needs real negatives, and square root and π are too long, so those stay Graph only.
+
+Estimated plies with stations 8 apart: addition 2k, divisible by 3 26k, doubling 80k, GCD 220k, golden ratio 1.7M, square root and π about 5M (over the 3M limit).
+
+### Labelled parts and operations
+
+The circuit style allows a **Parts** layer, on by default, that outlines and names every part of the machine:
+
+- **Outlines:** each tower ("register a = 5"), each station's zero test, the corridor, the walkers ("carriage"), the fences and the halt queen.
+- **Active part:** the part doing the current gadget glows: walking, stepping a register or testing.
+- **Operations:** the compiler records which operation each instruction belongs to. Examples: "add b into a", "copy", "clear", "compare a with b", "divide by 3", "multiply". It keeps a stack in `compile.ts` while it emits code. While an operation runs, one outline spans the towers it touches, with its name. For example, `a += b` outlines towers a and b and the corridor between them, labelled "add b into a". This shows registers acting together like an adder, even though underneath it's the king carrying one unit at a time.
+- **Rays:** a second layer draws the queen's line during a zero test, so you can see which way it blocks.
+
+### Engine work needed first
+
+The machine view has thousands of pieces (golden ratio's tallest tower is about 2,600 pawns high). Today `isAttacked` checks every White piece, and long lines scan the whole board, which is too slow. The fix:
+
+- **Line index:** `Board` keeps a sorted index of occupied squares per row, column and both diagonals.
+- **Attacks:** `isAttacked` works backwards from the target square. It checks the 8 knight squares, 2 pawn squares and 8 king squares, then finds the nearest piece in each of the 8 directions with a binary search.
+- **Path checks:** `pathClear` uses the same index.
+- **Check:** keep the existing chess tests passing, and add one with thousands of pieces.
+
+### Code structure
+
+- `src/sim/machineStage.ts`: the layout and gadgets, plus a `verify` mode like `Stage`.
+- `src/sim/machineRun.ts`: turns instructions into gadgets, with the same shape as `Run` (`stage`, `machine`, `moveCounts`, `done`).
+- **Timeline:** `Timeline` takes a mode ("graph" or "machine") and builds the matching run.
+- **Parts and operations:** each gadget records the part it used, and the compiler records operations, so the Parts layer can label them.
+- **Viewer:** a Graph | Machine switch. The machine view's layers are Parts, Rays, Code line and Why forced. The trail is off, and the grid, axes and heat map are hidden.
+- **Examples:** each example says which views it supports and which it opens in.
+
+### Tests
+
+- **Gadgets:** port the prototype into `src/sim/machine.test.ts`, covering walk right, walk left, register steps, the zero test for values 0 to 7 in both directions, and halt.
+- **Examples:** every machine-eligible example plays with every move checked. At the end, each queen's height must match the machine's register value, and the position must be checkmate.
+- **Random programs:** a few small random programs get the same check.
+- **Eligibility:** the eligibility check matches the list above.
+
+### Later ideas
+
+- **Negative numbers in the machine:** a second tube for values below zero, plus a "is it negative?" sensor.
+- **Shorter walks:** route jumps instead of walking straight along the corridor, or use a two-row corridor.
+- **Graph-view gadget outlines:** the same Parts idea for the graph view's rook prison and knight lanes.
