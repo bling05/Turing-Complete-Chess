@@ -3,12 +3,12 @@ import busyBeaver from "./busy-beaver.py?raw";
 import circle from "./circle.py?raw";
 import divisibleBy3 from "./divisible-by-3.py?raw";
 import doubling from "./doubling.py?raw";
-import dragonCurve from "./dragon-curve.py?raw";
 import gcd from "./gcd.py?raw";
 import goldenRatio from "./golden-ratio.py?raw";
 import pi from "./pi.py?raw";
 import sixQueens from "./six-queens.py?raw";
 import binarySearch from "./binary-search.py?raw";
+import { dragonSource } from "./dragon";
 
 import type { View } from "../sim/timeline";
 import type { VisualKind } from "../ui/Visual";
@@ -150,7 +150,7 @@ export const examples: Example[] = [
     id: "dragon-curve",
     title: "Dragon curve",
     summary: "The king draws the famous Heighway dragon fractal.",
-    source: dragonCurve,
+    source: dragonSource(9),
     views: both,
     opens: "graph",
     visual: "path",

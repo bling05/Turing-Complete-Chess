@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { examples } from "../examples";
+import { dragonSource } from "../examples/dragon";
 import { compile } from "../lang/compile";
 import { machineProgram } from "../sim/machineRun";
 import Viewer from "../ui/Viewer";
@@ -7,7 +8,7 @@ import Viewer from "../ui/Viewer";
 const source = (id: string) => examples.find((e) => e.id === id)!.source;
 
 export default function Home() {
-  const dragon = useMemo(() => compile(source("dragon-curve")), []);
+  const dragon = useMemo(() => compile(dragonSource(12)), []);
   const queens = useMemo(() => ({ program: compile(source("six-queens")), machine: machineProgram(source("six-queens")).program! }), []);
 
   return (
@@ -41,11 +42,12 @@ export default function Home() {
             <li>In the Graph view, the Black king's square holds two variables, so its path draws a picture.</li>
             <li>When the program finishes, Black is checkmated.</li>
           </ol>
-          <Viewer program={dragon} compact autoplay loop autoFit initialSpeed={4096} />
+          <Viewer program={dragon} compact autoplay loop autoFit initialSpeed={16384} />
         </div>
         <p className="muted small">
-          Above: the dragon curve, the shape you get by folding a strip of paper in half nine times and unfolding it. The king draws it in about
-          47,000 legal moves.
+          Above: the dragon curve, the shape you get by folding a strip of paper in half twelve times and unfolding it. The king draws it in about
+          377,000 legal moves. A smaller one is in the <a href="#/playground?example=dragon-curve">Playground</a>, where you can also watch it in the
+          Machine view.
         </p>
       </section>
     </>
