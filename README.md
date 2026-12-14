@@ -14,10 +14,10 @@ White's moves are scripted by the program, and every Black move is forced. When 
 Left: queen towers solving the six queens puzzle, with the current guess on the small board. Right: the dragon curve, drawn by the Black king's path.
 
 <p>
-  <img src="docs/binary-search.png" alt="Binary search over an array of 16 queen towers, with a bar chart showing the range still being searched" width="95%">
+  <img src="docs/binary-search.png" alt="The Playground running binary search: the code, the array as queen towers, a bar chart of the range still in play, and the move log" width="100%">
 </p>
 
-Binary search over an array: each item is a queen tower, and the chart shows the range still in play.
+Binary search in the Playground: each item of the array is a queen tower, the chart shows the range still in play, and the move log lists every move.
 
 ## How it's Turing complete
 
