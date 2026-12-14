@@ -87,7 +87,7 @@ export function machineBounds(run: MachineRun): Bounds {
 }
 
 // Smaller than this many pixels a square, pieces are hard to make out.
-const MIN_END_SQUARE = 14;
+const MIN_END_SQUARE = 11;
 
 // Where to look for the mate at the end. If both pieces are in `start`, nothing
 // moves. Otherwise it's a view of both, or of the queen first and then the king.

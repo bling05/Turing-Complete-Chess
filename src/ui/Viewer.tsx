@@ -8,6 +8,7 @@ import { counterSquare, ProgramRun } from "../sim/programRun";
 import { Timeline, type View } from "../sim/timeline";
 import BoardView, { type Bounds, type Guide, type Heat, type Hover, type Highlight, type Slide } from "./BoardView";
 import { assembleAnimation, buildAnimation, type Build, type Position } from "./building";
+import { clipType, download, recordClip } from "./clip";
 import Confetti from "./Confetti";
 import Visual, { ArrayBars, NEEDS, type VisualKind } from "./Visual";
 import Rulebook from "./Rulebook";
@@ -35,6 +36,10 @@ const SLIDE_MS = 220;
 const LAST_HOLD_MS = 800;
 const LAST_SLIDE_MS = 500;
 const SOUND_KEY = "sound";
+// A clip plays the whole run in about this long, then stays on the ending for a bit.
+const CLIP_SECONDS = 10;
+const CLIP_MIN_SPEED = 2;
+const CLIP_ENDING_MS = 3000;
 const ROLE_WIDTH = 220;
 
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -294,9 +299,13 @@ export default function Viewer({
 
   // Off-screen viewers stop generating and playing, so they don't slow the page.
   const rootRef = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(true);
+  const [onScreen, setOnScreen] = useState(true);
+  const [clip, setClip] = useState<"preparing" | "recording">();
+  const visible = onScreen || clip !== undefined;
+  const recorder = useRef<ReturnType<typeof recordClip>>(undefined);
+  const pace = clip === "recording" ? Math.max(timeline.moves.length / CLIP_SECONDS, CLIP_MIN_SPEED) : speed;
   useEffect(() => {
-    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting));
+    const observer = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting));
     observer.observe(rootRef.current!);
     return () => observer.disconnect();
   }, []);
@@ -325,7 +334,7 @@ export default function Viewer({
               if (sound) playSound(soundAt(timeline, length));
             }
           } else if (!lastMoveTimer.current) {
-            lastMoveTimer.current = time + Math.max(LAST_HOLD_MS, 1000 / speed);
+            lastMoveTimer.current = time + Math.max(LAST_HOLD_MS, 1000 / pace);
           } else if (time >= lastMoveTimer.current) {
             lastMoveTimer.current = time + (reducedMotion() ? 0 : LAST_SLIDE_MS);
             plyRef.current = length;
@@ -334,16 +343,16 @@ export default function Viewer({
           }
         } else {
           lastMoveTimer.current = 0;
-          carry += speed * dt;
+          carry += pace * dt;
           const advance = Math.floor(carry);
           carry -= advance;
           const next = Math.min(plyRef.current + advance, done ? length - 1 : length);
           if (next !== plyRef.current) {
             plyRef.current = next;
             setPly(next);
-            if (speed <= MAX_SINGLE_SPEED) {
-              slideTo(next, 1, Math.min(SLIDE_MS, 800 / speed));
-              if (sound) playSound(soundAt(timeline, next), speed === MAX_SINGLE_SPEED ? 0.5 : 1);
+            if (pace <= MAX_SINGLE_SPEED) {
+              slideTo(next, 1, Math.min(SLIDE_MS, 800 / pace));
+              if (sound) playSound(soundAt(timeline, next), pace === MAX_SINGLE_SPEED ? 0.5 : 1);
             }
           }
           if (next === length && timeline.tooLong) setPlaying(false);
@@ -353,7 +362,7 @@ export default function Viewer({
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [timeline, playing, speed, visible, sound, build]);
+  }, [timeline, playing, pace, visible, sound, build]);
 
   useEffect(() => {
     if (!endedAt || !loop) return;
@@ -382,6 +391,42 @@ export default function Viewer({
     lastMoveTimer.current = 0;
     setPly(next);
   };
+
+  const startClip = () => {
+    setSkipped(build);
+    setPlaying(false);
+    setEndedAt(0);
+    seek(0);
+    setClip("preparing");
+  };
+
+  const cancelClip = () => {
+    recorder.current?.cancel();
+    recorder.current = undefined;
+    setClip(undefined);
+    setPlaying(false);
+  };
+  useEffect(() => cancelClip, [timeline]);
+
+  // The speed depends on how long the whole run is, so recording waits for it.
+  useEffect(() => {
+    if (clip !== "preparing" || !timeline.finished) return;
+    if (timeline.tooLong) return cancelClip();
+    recorder.current = recordClip(rootRef.current!.querySelector(".viewer-board")!, clipType!);
+    setClip("recording");
+    setPlaying(true);
+  }, [clip, generated, timeline]);
+
+  useEffect(() => {
+    if (clip !== "recording" || !endedAt) return;
+    const timer = setTimeout(async () => {
+      const blob = await recorder.current?.finish();
+      recorder.current = undefined;
+      setClip(undefined);
+      if (blob) download(blob, "turing-complete-chess");
+    }, CLIP_ENDING_MS);
+    return () => clearTimeout(timer);
+  }, [clip, endedAt]);
 
   const stepBy = (delta: 1 | -1) => {
     const next = ply + delta;
@@ -666,6 +711,13 @@ export default function Viewer({
         {landed && <div className="banner">{timeline.run.machine.error ? `Stopped: ${timeline.run.machine.error}` : stalemate ? "Stalemate!" : "Checkmate!"}</div>}
       </div>
 
+      {clip ? (
+        <div className="controls">
+          <button onClick={cancelClip}>Cancel</button>
+          <progress max={Math.max(total, 1)} value={clip === "recording" ? ply : undefined} aria-label="Clip progress" />
+          <span className="muted small">{clip === "recording" ? "Recording. Keep this tab open." : "Getting the moves ready."}</span>
+        </div>
+      ) : (
       <div className="controls">
         <button onClick={() => seek(0)} title="Back to start" aria-label="Back to start">
           ⏮
@@ -713,6 +765,11 @@ export default function Viewer({
             ))}
           </div>
         )}
+        {!compact && clipType && (
+          <button onClick={startClip} disabled={timeline.tooLong} title="Save a short video of this run">
+            Save clip
+          </button>
+        )}
         {!compact && (
           <details className="layers" ref={layersRef}>
             <summary>Layers</summary>
@@ -727,6 +784,7 @@ export default function Viewer({
           </details>
         )}
       </div>
+      )}
 
       <input
         className="scrubber"
@@ -734,6 +792,7 @@ export default function Viewer({
         min={0}
         max={Math.max(generated, total)}
         value={ply}
+        disabled={clip !== undefined}
         onChange={(e) => seek(Number(e.target.value))}
         aria-label="Timeline"
       />
