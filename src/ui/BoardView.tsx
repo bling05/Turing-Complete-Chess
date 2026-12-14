@@ -3,7 +3,7 @@ import type { Board, Square } from "../chess/board";
 import { pieceImage, piecesReady } from "./pieces";
 
 export type Highlight = Square & { color: string; shape: "fill" | "dot" | "ring" };
-export type Trail = { xs: number[]; ys: number[]; count: number };
+export type Trail = { xs: ArrayLike<number>; ys: ArrayLike<number>; count: number };
 export type Bounds = { minX: number; maxX: number; minY: number; maxY: number };
 export type Guide = { from: Square; to: Square; color: string };
 // Plotted values as a graph: `unit` squares per step, with the king's pocket at value (0, 0) on square (0, 0).

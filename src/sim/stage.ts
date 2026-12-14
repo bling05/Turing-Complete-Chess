@@ -1,5 +1,6 @@
 import { Board, type Move, type Piece, type Square } from "../chess/board";
 import { isLegal, legalMoves, status } from "../chess/rules";
+import { MoveList } from "./moves";
 
 // Squares per unit of a plotted variable.
 export const UNIT = 2;
@@ -41,7 +42,7 @@ const tidyPlans = new Map<Step, Move[]>();
 
 export class Stage {
   readonly board = new Board();
-  readonly moves: Move[] = [];
+  readonly moves = new MoveList();
   // Left square of the pocket the king rests in.
   pocket: Square = { x: 0, y: 0 };
   private home: Square;

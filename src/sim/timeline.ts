@@ -1,10 +1,11 @@
 import type { Board } from "../chess/board";
 import type { Program } from "../lang/machine";
 import { MachineRun } from "./machineRun";
+import { IntList } from "./moves";
 import { Run } from "./run";
 
 const CHECKPOINT_EVERY = 1024;
-export const MAX_MOVES = 3_000_000;
+export const MAX_MOVES = 5_000_000;
 
 export type View = "graph" | "machine";
 
@@ -20,8 +21,8 @@ export class Timeline {
   private cursorPly = 0;
   private reversible = true;
   // King square after each move, plus the start.
-  readonly trailX: number[] = [];
-  readonly trailY: number[] = [];
+  readonly trailX = new IntList();
+  readonly trailY = new IntList();
   // For each instruction step: the instruction, its source line, and the variable values after it.
   readonly pcs: number[] = [0];
   readonly lines: number[] = [0];
@@ -71,7 +72,7 @@ export class Timeline {
   private catchUp() {
     const moves = this.moves;
     for (let i = this.trailX.length - 1; i < moves.length; i++) {
-      if (this.replay.move(moves[i])) this.reversible = false;
+      if (this.replay.move(moves.at(i))) this.reversible = false;
       const king = this.replay.kings.b!;
       this.trailX.push(king.x);
       this.trailY.push(king.y);
@@ -88,9 +89,9 @@ export class Timeline {
       this.cursor = this.checkpoints[block].clone();
       this.cursorPly = block * this.every;
     }
-    for (; this.cursorPly < ply; this.cursorPly++) this.cursor.move(this.moves[this.cursorPly]);
+    for (; this.cursorPly < ply; this.cursorPly++) this.cursor.move(this.moves.at(this.cursorPly));
     for (; this.cursorPly > ply; this.cursorPly--) {
-      const { from, to } = this.moves[this.cursorPly - 1];
+      const { from, to } = this.moves.at(this.cursorPly - 1);
       this.cursor.move({ from: to, to: from });
     }
     return this.cursor;

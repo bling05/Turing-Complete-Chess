@@ -24,7 +24,7 @@ const urlParams = () => new URLSearchParams(window.location.hash.split("?")[1]);
 function startingView(): View {
   const params = urlParams();
   if (params.get("view") === "machine" || params.get("view") === "graph") return params.get("view") as View;
-  return examples.find((e) => e.id === params.get("example"))?.opens ?? "graph";
+  return examples.find((e) => e.id === params.get("example"))?.opens ?? "machine";
 }
 
 function startingSource(): string {

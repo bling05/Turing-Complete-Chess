@@ -3,7 +3,7 @@ import { initialState, run, step, type MachineState, type Program } from "../lan
 import { MachineStage } from "./machineStage";
 
 const PROBE_STEPS = 5_000_000;
-export const MAX_MACHINE_PLIES = 3_000_000;
+export const MAX_MACHINE_PLIES = 5_000_000;
 
 // A tower for one register. A register that goes below zero has two: one
 // counts up from 0, the other counts down. At most one is off its dock.

@@ -227,7 +227,7 @@ export default function Viewer({
   }, [board, ply, showForced]);
 
   const highlights = useMemo(() => {
-    const last = timeline.moves[ply - 1];
+    const last = ply > 0 ? timeline.moves.at(ply - 1) : undefined;
     const lastMove: Highlight[] = last ? [last.from, last.to].map((square) => ({ ...square, color: "rgba(155, 199, 0, 0.41)", shape: "fill" })) : [];
     return [...lastMove, ...(forcedHighlights ?? [])];
   }, [timeline, ply, forcedHighlights]);
@@ -239,10 +239,10 @@ export default function Viewer({
       b = trailBounds.current = { upTo: -1, minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity, timeline };
     }
     for (let i = b.upTo + 1; i <= end; i++) {
-      b.minX = Math.min(b.minX, timeline.trailX[i]);
-      b.maxX = Math.max(b.maxX, timeline.trailX[i]);
-      b.minY = Math.min(b.minY, timeline.trailY[i]);
-      b.maxY = Math.max(b.maxY, timeline.trailY[i]);
+      b.minX = Math.min(b.minX, timeline.trailX.at(i));
+      b.maxX = Math.max(b.maxX, timeline.trailX.at(i));
+      b.minY = Math.min(b.minY, timeline.trailY.at(i));
+      b.maxY = Math.max(b.maxY, timeline.trailY.at(i));
     }
     b.upTo = end;
     return { minX: b.minX, maxX: b.maxX, minY: b.minY, maxY: b.maxY };
@@ -253,7 +253,7 @@ export default function Viewer({
     let h = heatCache.current;
     if (h.timeline !== timeline || end < h.upTo) h = heatCache.current = { upTo: -1, cells: new Map(), max: 0, timeline };
     for (let i = h.upTo + 1; i <= end; i++) {
-      const key = Math.floor(timeline.trailX[i] / UNIT) + "," + Math.floor(timeline.trailY[i] / UNIT);
+      const key = Math.floor(timeline.trailX.at(i) / UNIT) + "," + Math.floor(timeline.trailY.at(i) / UNIT);
       const count = (h.cells.get(key) ?? 0) + 1;
       h.cells.set(key, count);
       h.max = Math.max(h.max, count);
@@ -269,10 +269,10 @@ export default function Viewer({
     return text || formatProgram(program)[pc]?.trim();
   }, [layers.step, view, pc, line, sourceLines, program]);
 
-  // The trail so far and every piece on the board.
+  // The trail so far and every piece but the parked White king.
   const graphBounds = () => {
     const b = boundsUpTo(ply);
-    for (const { x, y } of board.pieces()) {
+    for (const { x, y } of board.pieces("w").filter((p) => p.piece.kind !== "k")) {
       b.minX = Math.min(b.minX, x);
       b.maxX = Math.max(b.maxX, x);
       b.minY = Math.min(b.minY, y);
@@ -323,7 +323,7 @@ export default function Viewer({
         <BoardView
           board={board}
           version={ply}
-          trail={shown("trail") ? { xs: timeline.trailX, ys: timeline.trailY, count: ply + 1 } : undefined}
+          trail={shown("trail") ? { xs: timeline.trailX.data, ys: timeline.trailY.data, count: ply + 1 } : undefined}
           guides={view === "graph" ? guides : undefined}
           graph={shown("grid") || shown("axes") || shown("heat") ? { unit: UNIT, grid: layers.grid, axes: layers.axes ? program.plot : undefined } : undefined}
           heat={shown("heat") ? heatUpTo(ply) : undefined}

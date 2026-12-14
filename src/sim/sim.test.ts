@@ -107,7 +107,7 @@ describe("timeline", () => {
     expect(timeline.trailX.length).toBe(total + 1);
     for (const ply of [0, 1, 1023, 1024, 1025, 5000, total]) {
       const board = timeline.boardAt(ply);
-      expect(board.kings.b).toEqual({ x: timeline.trailX[ply], y: timeline.trailY[ply] });
+      expect(board.kings.b).toEqual({ x: timeline.trailX.at(ply), y: timeline.trailY.at(ply) });
     }
     expect(status(timeline.boardAt(total), "b")).toBe("checkmate");
     const last = timeline.run.moveCounts.length - 1;

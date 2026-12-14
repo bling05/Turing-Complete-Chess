@@ -78,7 +78,7 @@ function checkEnd(run: MachineRun) {
 describe("programs on the machine", () => {
   it("is offered for the logic examples", () => {
     const offered = examples.filter((e) => machineProgram(e.source).program).map((e) => e.id);
-    expect(offered).toEqual(["addition", "doubling", "divisible-by-3", "golden-ratio", "gcd", "circle"]);
+    expect(offered).toEqual(examples.map((e) => e.id));
     expect(examples.filter((e) => e.views.includes("machine")).map((e) => e.id)).toEqual(offered);
     for (const e of examples) expect(e.views).toContain(e.opens);
   });
@@ -135,7 +135,7 @@ describe("machine timeline", () => {
     const total = timeline.moves.length;
     const replay = (ply: number) => {
       const board = new MachineRun(timeline.program).stage.board;
-      for (let i = 0; i < ply; i++) board.move(timeline.moves[i]);
+      for (let i = 0; i < ply; i++) board.move(timeline.moves.at(i));
       return board;
     };
     for (const ply of [0, 5, 4000, 3990, 12000, 1, total, total - 3]) {

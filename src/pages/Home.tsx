@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { examples } from "../examples";
 import { compile } from "../lang/compile";
+import { machineProgram } from "../sim/machineRun";
 import Viewer from "../ui/Viewer";
 
 const PHI = (1 + Math.sqrt(5)) / 2;
@@ -14,7 +15,7 @@ const source = (id: string) => examples.find((e) => e.id === id)!.source;
 
 export default function Home() {
   const golden = useMemo(() => compile(source("golden-ratio")), []);
-  const addition = useMemo(() => compile(source("addition")), []);
+  const gcd = useMemo(() => ({ program: compile(source("gcd")), machine: machineProgram(source("gcd")).program! }), []);
 
   return (
     <>
@@ -42,18 +43,13 @@ export default function Home() {
           <ol>
             <li>You write a small program in Python-style code.</li>
             <li>It turns into chess moves: White follows the program, and Black always has exactly one legal move.</li>
-            <li>The Black king's square holds two of your variables, so its path draws your program.</li>
+            <li>Each variable is a tower of White queens. The Black king walks between the towers, and the board itself answers every "is it zero?" check.</li>
             <li>When the program finishes, Black is checkmated.</li>
           </ol>
-          <Viewer program={addition} compact autoplay loop initialSpeed={16} scale={22} />
+          <Viewer program={gcd.program} machine={gcd.machine} view="machine" compact autoplay loop initialSpeed={256} />
         </div>
-        <p>
-          Some examples also have a Machine view, where each variable is a queen in a tower and the board itself answers every "is it zero?"
-          check.
-        </p>
         <p className="muted small">
-          Above: adding 5 and 3. The king first walks out to (5, 3) as the variables are set, then walks a staircase as each unit moves from a to b, ending at (0, 8). Six White rooks keep
-          it boxed in, so every step is forced.
+          Above: finding the greatest common divisor of 84 and 30. The outlines show which part of the program is running.
         </p>
       </section>
     </>

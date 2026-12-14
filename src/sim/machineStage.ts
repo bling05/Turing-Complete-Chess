@@ -1,5 +1,6 @@
-import { Board, type Move, type Piece, type Square } from "../chess/board";
+import { Board, type Piece, type Square } from "../chess/board";
 import { isLegal, legalMoves, status } from "../chess/rules";
+import { MoveList } from "./moves";
 
 // The machine view's layout. The Black king walks along row 0, the corridor.
 // Station r sits at corridor column K = 8r and holds one register: a White
@@ -29,7 +30,7 @@ export type GadgetRecord = { kind: Gadget; station?: number; start: number };
 
 export class MachineStage {
   readonly board = new Board();
-  readonly moves: Move[] = [];
+  readonly moves = new MoveList();
   readonly gadgets: GadgetRecord[] = [];
   readonly values: number[];
   // Left square of the pocket the king rests in. Walkers stand at pocket − 1 and pocket + 2.
@@ -131,27 +132,24 @@ export class MachineStage {
     }
   }
 
-  // Walkers step the pocket two squares at a time until it is {K, K + 1}.
+  // Walks the pocket to {K, K + 1}. The far walker jumps ahead to hold the
+  // new pocket, and the near one chases the king, one square per move.
   walkTo(station: number) {
     const target = stationX(station);
-    while (this.pocket !== target) {
-      const p = this.pocket;
-      if (p < target) {
-        this.kingOn("left");
-        this.begin("walk");
-        this.play(this.walker(p + 2), this.walker(p + 4), p + 1);
-        this.play(this.walker(p - 1), this.walker(p), p + 2);
-        this.play(this.walker(p), this.walker(p + 1), p + 3);
-        this.pocket += 2;
-      } else {
-        this.kingOn("right");
-        this.begin("walk");
-        this.play(this.walker(p - 1), this.walker(p - 3), p);
-        this.play(this.walker(p + 2), this.walker(p + 1), p - 1);
-        this.play(this.walker(p + 1), this.walker(p), p - 2);
-        this.pocket -= 2;
-      }
+    const p = this.pocket;
+    if (p === target) return;
+    if (p < target) {
+      this.kingOn("left");
+      this.begin("walk");
+      this.play(this.walker(p + 2), this.walker(target + 2), p + 1);
+      for (let x = p; x < target; x++) this.play(this.walker(x - 1), this.walker(x), x + 2);
+    } else {
+      this.kingOn("right");
+      this.begin("walk");
+      this.play(this.walker(p - 1), this.walker(target - 1), p);
+      for (let x = p + 2; x > target + 2; x--) this.play(this.walker(x), this.walker(x - 1), x - 3);
     }
+    this.pocket = target;
   }
 
   // Moves the register's queen one square up or down its tube.
