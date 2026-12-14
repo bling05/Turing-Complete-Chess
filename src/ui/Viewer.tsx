@@ -96,6 +96,8 @@ export default function Viewer({
   const [speed, setSpeed] = useState(initialSpeed);
   const [generated, setGenerated] = useState(0);
   const [fit, setFit] = useState<Bounds & { key: number }>();
+  // Small boards always follow the king; full ones only when asked.
+  const [following, setFollowing] = useState(false);
   const [endedAt, setEndedAt] = useState(0);
   const [now, setNow] = useState(0);
   const [layers, setLayers] = useState<Record<Layer, boolean>>({
@@ -278,7 +280,10 @@ export default function Viewer({
     }
     return b;
   };
-  const fitAll = () => setFit({ ...(machineRun ? machineBounds(machineRun) : graphBounds()), key: performance.now() });
+  const fitAll = () => {
+    setFollowing(false);
+    setFit({ ...(machineRun ? machineBounds(machineRun) : graphBounds()), key: performance.now() });
+  };
 
   useEffect(() => {
     if (machineRun) setFit({ ...machineStart(machineRun), key: performance.now() });
@@ -326,7 +331,7 @@ export default function Viewer({
           rays={parts?.rays}
           label={stepLabel}
           highlights={highlights}
-          follow={(playing || atEnd) && !autoFit ? board.kings.b : undefined}
+          follow={(compact ? playing || atEnd : following) && !autoFit ? board.kings.b : undefined}
           fit={autoFitView ?? fit}
           flashUntil={endedAt && !stalemate ? endedAt + FLASH_MS : 0}
           scale={scale ?? (compact ? 10 : 24)}
@@ -358,6 +363,11 @@ export default function Viewer({
           ))}
         </select>
         <button onClick={fitAll}>Fit</button>
+        {!compact && (
+          <button className={following ? "active" : ""} aria-pressed={following} title="Keep the king in view" onClick={() => setFollowing(!following)}>
+            Follow
+          </button>
+        )}
         {!compact && machine && (
           <div className="view-switch" role="group" aria-label="View">
             {(["graph", "machine"] as View[]).map((v) => (

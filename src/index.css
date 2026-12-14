@@ -475,6 +475,7 @@ main.full {
   border-radius: 0 4px 4px 0;
 }
 
+.controls button.active,
 .view-switch button.active {
   background: var(--accent);
   border-color: var(--accent);
