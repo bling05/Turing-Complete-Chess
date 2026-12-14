@@ -251,7 +251,7 @@ export default function Viewer({
   const rawLines = useMemo(() => (showRaw ? formatProgram(program) : []), [program, showRaw]);
   const rawRef = useRef<HTMLOListElement>(null);
   useEffect(() => {
-    if (pc !== undefined) rawRef.current?.children[pc]?.scrollIntoView({ block: "nearest" });
+    if (pc !== undefined) rawRef.current?.children[pc + 1]?.scrollIntoView({ block: "nearest" });
   }, [pc]);
 
   const shaking = endedAt > 0 && now - endedAt < SHAKE_MS;
@@ -364,9 +364,10 @@ export default function Viewer({
             </tbody>
           </table>
           {showRaw && (
-            <ol className="raw" ref={rawRef} start={0}>
+            <ol className="raw" ref={rawRef}>
+              <li className="plot">{" ".repeat(7)}PLOT {program.plot.join(" ")}</li>
               {rawLines.map((text, i) => (
-                <li key={i} className={i === pc ? "running" : ""}>
+                <li key={i} value={i === 0 ? 0 : undefined} className={i === pc ? "running" : ""}>
                   {text}
                 </li>
               ))}

@@ -3,6 +3,7 @@ import { examples } from "../examples";
 import { compile } from "../lang/compile";
 import { LangError } from "../lang/lexer";
 import type { Program } from "../lang/machine";
+import { isRaw, parseRaw } from "../lang/raw";
 import CodeEditor from "../ui/CodeEditor";
 import Viewer from "../ui/Viewer";
 
@@ -33,7 +34,7 @@ type Compiled = { program: Program } | { error: string; line: number };
 
 function tryCompile(source: string): Compiled {
   try {
-    return { program: compile(source) };
+    return { program: isRaw(source) ? parseRaw(source) : compile(source) };
   } catch (error) {
     if (!(error instanceof LangError)) throw error;
     return { error: `Line ${error.line}: ${error.message}`, line: error.line };
@@ -98,7 +99,7 @@ export default function Playground() {
         {"error" in compiled && <p className="warn">{compiled.error}</p>}
         <p className="muted small">
           Python-style code with whole numbers. <code>plot(a, b)</code> picks the two variables the king's position shows; the program ending is the
-          checkmate.
+          checkmate. Raw instructions like <code>INC a</code> and <code>JZ a L7</code> work too.
         </p>
       </div>
       <div className="viewer-pane">

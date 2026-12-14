@@ -533,6 +533,10 @@ main.full {
   color: var(--muted);
 }
 
+.raw li.plot {
+  list-style: none;
+}
+
 .raw li.running {
   background: rgba(54, 146, 231, 0.25);
   color: var(--bright);

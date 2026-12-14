@@ -4,6 +4,8 @@ import { examples } from "../examples";
 import { compile } from "./compile";
 import { LangError } from "./lexer";
 import { run, type Program } from "./machine";
+import { isRaw, parseRaw } from "./raw";
+import { formatProgram } from "./machine";
 import { interpret } from "./reference";
 
 function userVars(program: Program, regs: Record<string, number>) {
@@ -83,6 +85,48 @@ describe("language", () => {
 
   it("defaults plot to the first two variables", () => {
     expect(compile("p = 1\nq = 2\nr = 3").plot).toEqual(["p", "q"]);
+  });
+});
+
+describe("raw code", () => {
+  it("runs the raw listing of every example", () => {
+    for (const example of examples) {
+      const program = compile(example.source);
+      const listing = [`PLOT ${program.plot.join(" ")}`, ...formatProgram(program)].join("\n");
+      expect(isRaw(listing)).toBe(true);
+      const raw = parseRaw(listing);
+      expect(raw.plot).toEqual(program.plot);
+      expect(userVars(program, run(raw).regs)).toEqual(userVars(program, run(program).regs));
+    }
+  });
+
+  it("reads labels, comments and PLOT", () => {
+    const program = parseRaw("# count to 3\nPLOT b a\nINC a\nINC a\nINC a\ntop: JZ a end\nDEC a\nINC b\nJMP top\nend:");
+    expect(program.plot).toEqual(["b", "a"]);
+    expect(run(program).regs).toEqual({ a: 0, b: 3 });
+  });
+
+  it("isn't confused by Python", () => {
+    expect(isRaw("inc = 3")).toBe(false);
+    expect(isRaw(examples[0].source)).toBe(false);
+  });
+
+  it.each([
+    ["INC", 1, "INC needs a register"],
+    ["JZ a", 1, "JZ needs a register and a label"],
+    ["JMP nowhere", 1, "no label called nowhere"],
+    ["INC a\nFOO a", 2, "isn't an instruction"],
+    ["INC a\nPLOT a c", 2, "c is never used"],
+  ])("%s", (source, line, message) => {
+    try {
+      parseRaw(source);
+    } catch (error) {
+      expect(error).toBeInstanceOf(LangError);
+      expect((error as LangError).line).toBe(line);
+      expect((error as LangError).message).toContain(message);
+      return;
+    }
+    throw new Error("expected an error");
   });
 });
 
