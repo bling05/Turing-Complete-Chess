@@ -36,7 +36,7 @@ describe("examples", () => {
     "divisible-by-3": { n: 0, steps: 7 },
     "golden-ratio": { a: 1597, b: 2584, i: 7 },
     gcd: { a: 6, b: 6 },
-    "binary-search": { secret: 173, low: 173, high: 174, step: 0 },
+    "binary-search": { target: 71, low: 11, high: 11, mid: 10, ...Object.fromEntries([3, 8, 12, 17, 23, 31, 38, 44, 50, 57, 63, 71, 76, 84, 90, 97].map((v, k) => [`a[${k}]`, v])) },
     circle: { x: 64, y: 0, steps: 50, below: 1 },
     "bubble-sort": { n: 8, i: 6, j: 0, ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((v, k) => [`a[${k}]`, v])) },
     sieve: { p: 6, k: 30, ...Object.fromEntries(Array.from({ length: 30 }, (_, n) => [`prime[${n}]`, [2, 3, 5, 7, 11, 13, 17, 19, 23, 29].includes(n) ? 1 : 0])) },

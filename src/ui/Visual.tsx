@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import QueensBoard from "./QueensBoard";
 
-export type VisualKind = "queens" | "golden" | "gcd" | "pi" | "search" | "path";
+export type VisualKind = "queens" | "golden" | "gcd" | "pi" | "search" | "sort" | "path";
 
 export const QUEEN_FILES = ["a", "b", "c", "d", "e", "f"];
 
@@ -11,7 +11,8 @@ export const NEEDS: Record<VisualKind, string[]> = {
   golden: ["a", "b"],
   gcd: ["a", "b"],
   pi: ["r", "x", "y", "inside"],
-  search: ["secret", "low", "high"],
+  search: ["a[0]", "target", "low", "high", "mid"],
+  sort: ["a[0]", "n", "i", "j"],
   path: ["x", "y"],
 };
 
@@ -19,6 +20,8 @@ const PHI = (1 + Math.sqrt(5)) / 2;
 const TEXT = "#bababa";
 const ACCENT = "#3692e7";
 const GOLD = "#f5c242";
+const GREEN = "#629924";
+const DIM = "#3d3a36";
 
 type Props = {
   kind: VisualKind;
@@ -29,10 +32,14 @@ type Props = {
   step: number;
   // Where the path picture starts.
   from?: number;
+  // How many items an array has.
+  size: (name: string) => number;
+  // The run has finished and the end is showing.
+  done: boolean;
 };
 
 // A picture of what one example is working out, drawn beside the board.
-export default function Visual({ kind, get, history, step, from = 0 }: Props) {
+export default function Visual({ kind, get, history, step, from = 0, size, done }: Props) {
   switch (kind) {
     case "queens":
       return <QueensBoard files={QUEEN_FILES} ranks={QUEEN_FILES.map(get)} />;
@@ -43,7 +50,9 @@ export default function Visual({ kind, get, history, step, from = 0 }: Props) {
     case "pi":
       return <Pi get={get} />;
     case "search":
-      return <Search get={get} history={history} step={step} />;
+      return <Search get={get} size={size} done={done} />;
+    case "sort":
+      return <Sort get={get} size={size} done={done} />;
     case "path":
       return <Path history={history} step={step} from={from} />;
   }
@@ -53,7 +62,7 @@ type Part = Omit<Props, "kind">;
 
 // The bigger number over the smaller one, after each line of the run. It
 // closes in on the golden ratio from both sides.
-function Golden({ get, history, step }: Part) {
+function Golden({ get, history, step }: Pick<Part, "get" | "history" | "step">) {
   const points: string[] = [];
   const samples = 80;
   for (let i = 0; i <= samples; i++) {
@@ -84,7 +93,7 @@ function Golden({ get, history, step }: Part) {
 
 // Euclid's method as rectangles: each subtraction cuts a square off the
 // rectangle a by b, until what's left is a square of the answer's size.
-function Gcd({ get, history, step }: Part) {
+function Gcd({ get, history, step }: Pick<Part, "get" | "history" | "step">) {
   const a = get("a");
   const b = get("b");
   let a0 = 0;
@@ -158,31 +167,24 @@ function Pi({ get }: { get: (name: string) => number }) {
 }
 
 
-// The range low to high closing in on the secret.
-function Search({ get, history, step }: Part) {
-  const secret = get("secret");
-  const low = get("low");
-  const high = get("high");
-  let top = high;
-  for (let i = 0; i <= 40; i++) top = Math.max(top, history("high", Math.round((i / 40) * step)));
-  if (top <= 0) return null;
-  const at = (v: number) => (Math.min(Math.max(v, 0), top) / top) * 100;
-  return (
-    <svg className="visual" viewBox="-4 -14 108 36" aria-label="The range low to high around the secret">
-      <text x={0} y={-5} fontSize={6} fill={TEXT}>
-        low {low}, high {high}, secret {secret}
-      </text>
-      <line x1={0} x2={100} y1={8} y2={8} stroke="#404040" strokeWidth={1} />
-      <rect x={at(low)} y={3} width={Math.max(at(high) - at(low), 0.6)} height={10} fill="rgba(54, 146, 231, 0.45)" stroke={ACCENT} strokeWidth={0.6} />
-      <line x1={at(secret)} x2={at(secret)} y1={1} y2={15} stroke={GOLD} strokeWidth={0.8} />
-      <text x={0} y={20} fontSize={5} fill={TEXT}>
-        0
-      </text>
-      <text x={100} y={20} fontSize={5} textAnchor="end" fill={TEXT}>
-        {top}
-      </text>
-    </svg>
-  );
+// Binary search over the array: the range still in play, and the middle item it checks.
+function Search({ get, size, done }: Pick<Part, "get" | "size" | "done">) {
+  const values = Array.from({ length: size("a") }, (_, k) => get(`a[${k}]`));
+  const [target, low, high, mid] = ["target", "low", "high", "mid"].map(get);
+  const colors = values.map((_, k) => (done ? (k === low ? GREEN : DIM) : k === mid ? GOLD : k >= low && k <= high ? ACCENT : DIM));
+  const title = done ? `found ${target} at a[${low}]` : `looking for ${target}: low ${low}, high ${high}, middle ${mid}`;
+  return <Bars title={title} values={values} colors={colors} />;
+}
+
+// Bubble sort: the pair being compared, and the end of the array already in place.
+function Sort({ get, size, done }: Pick<Part, "get" | "size" | "done">) {
+  const n = size("a");
+  const values = Array.from({ length: n }, (_, k) => get(`a[${k}]`));
+  const i = get("i");
+  const j = get("j");
+  const colors = values.map((_, k) => (done || k >= n - i ? GREEN : k === j || k === j + 1 ? GOLD : ACCENT));
+  const title = done ? "sorted" : `pass ${i + 1}: compare a[${j}] and a[${j + 1}]`;
+  return <Bars title={title} values={values} colors={colors} />;
 }
 
 // The x, y path so far, for the machine view where no king draws it. Points
@@ -222,23 +224,29 @@ function Path({ history, step, from = 0 }: Pick<Part, "history" | "step" | "from
 }
 
 // An array as bars, one per item. `active` is the item being read or written.
+// Any array, with the item being read or written in gold.
 export function ArrayBars({ name, values, active, top }: { name: string; values: number[]; active?: number; top: number }) {
+  return <Bars title={name} values={values} colors={values.map((_, k) => (k === active ? GOLD : ACCENT))} top={top} />;
+}
+
+// One bar per item, with the value under it when there's room.
+function Bars({ title, values, colors, top = Math.max(1, ...values) }: { title: string; values: number[]; colors: string[]; top?: number }) {
   const width = 100 / values.length;
   const low = Math.min(0, ...values);
   const span = Math.max(top - low, 1);
   const zero = 40 * (top / span);
   return (
-    <svg className="visual array" viewBox={`-4 -12 108 ${values.length <= 16 ? 62 : 56}`} aria-label={`The items of ${name}`}>
-      <text x={0} y={-4} fontSize={6} fill={TEXT}>
-        {name}
+    <svg className="visual array" viewBox={`-4 -12 108 ${values.length <= 16 ? 62 : 56}`} aria-label={title}>
+      <text x={0} y={-4} fontSize={5.5} fill={TEXT}>
+        {title}
       </text>
       {values.map((v, k) => {
         const h = (40 * Math.abs(v)) / span;
         return (
           <g key={k}>
-            <rect x={k * width + width * 0.1} y={v >= 0 ? zero - h : zero} width={width * 0.8} height={Math.max(h, 0.4)} fill={k === active ? GOLD : ACCENT} opacity={0.85} />
+            <rect x={k * width + width * 0.1} y={v >= 0 ? zero - h : zero} width={width * 0.8} height={Math.max(h, 0.4)} fill={colors[k]} opacity={0.9} />
             {values.length <= 16 && (
-              <text x={k * width + width / 2} y={47} fontSize={Math.min(5, width * 0.6)} textAnchor="middle" fill={k === active ? GOLD : TEXT}>
+              <text x={k * width + width / 2} y={47} fontSize={Math.min(5, width * 0.6)} textAnchor="middle" fill={colors[k] === ACCENT || colors[k] === DIM ? TEXT : colors[k]}>
                 {v}
               </text>
             )}

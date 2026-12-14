@@ -425,6 +425,8 @@ export default function Viewer({
             history={(name, s) => timeline.valueAt(timeline.settled(Math.min(Math.max(s, 0), timeline.steps - 1)), program.vars.indexOf(name))}
             step={settledStep}
             from={visual === "path" ? pathStart(timeline) : 0}
+            size={(name) => program.arrays?.find((a) => a.name === name)?.size ?? 0}
+            done={atEnd && timeline.finished}
           />
         )}
         {!visual && arrays.length > 0 && (

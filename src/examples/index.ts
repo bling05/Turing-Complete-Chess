@@ -106,16 +106,16 @@ export const examples: Example[] = [
   {
     id: "binary-search",
     title: "Binary search",
-    summary: "Finds a secret number from 0 to 255 in 8 guesses.",
+    summary: "Finds a number in a sorted list of 16 in 4 rounds.",
     source: binarySearch,
     views: both,
     opens: "machine",
     visual: "search",
     explain: [
-      "Finds the secret number 173 by guessing, like a game of higher or lower.",
-      "Each guess is low + step, the middle of the range. The half without the secret is thrown away, and step is halved.",
-      "8 guesses are enough for 256 numbers, since halving 256 eight times leaves 1.",
-      "Even the comparison is a loop of single steps, since the machine can only add 1, take away 1 and check for 0.",
+      "Finds 71 in a sorted list of 16 numbers.",
+      "Each round checks the middle item of the range still in play. If it's smaller than 71, the left half is thrown away, otherwise the right half.",
+      "16 items need only 4 rounds, since halving 16 four times leaves 1.",
+      "It ends with low = 11, and a[11] is 71.",
     ],
   },
   {
@@ -125,8 +125,10 @@ export const examples: Example[] = [
     source: bubbleSort,
     views: both,
     opens: "machine",
+    visual: "sort",
     explain: [
-      "Sorts 8 numbers by swapping neighbors that are in the wrong order.",
+      "Sorts 8 numbers by swapping neighbors that are in the wrong order. The picture shows the pair being compared in gold.",
+      "After each pass the biggest number left has reached its place, shown in green.",
       "Each item of the array is its own tower of queens in the Machine view, so the towers are a bar chart that sorts itself.",
       "Reading a[j] when j can change is a chain of zero tests: is j 0? If not, take 1 and ask again. Items further along cost a few more moves.",
       "It ends with a = [1, 2, 3, 4, 5, 6, 7, 8].",
