@@ -8,6 +8,8 @@ import goldenRatio from "./golden-ratio.py?raw";
 import pi from "./pi.py?raw";
 import sixQueens from "./six-queens.py?raw";
 import binarySearch from "./binary-search.py?raw";
+import bubbleSort from "./bubble-sort.py?raw";
+import sieve from "./sieve.py?raw";
 import { dragonSource } from "./dragon";
 
 import type { View } from "../sim/timeline";
@@ -118,6 +120,34 @@ export const examples: Example[] = [
     ],
   },
   {
+    id: "bubble-sort",
+    title: "Bubble sort",
+    summary: "Queen towers sort themselves into order, one swap at a time.",
+    source: bubbleSort,
+    views: both,
+    opens: "machine",
+    explain: [
+      "Sorts 8 numbers by swapping neighbors that are in the wrong order.",
+      "Each item of the array is its own tower of queens in the Machine view, so the towers are a bar chart that sorts itself.",
+      "Reading a[j] when j can change is a chain of zero tests: is j 0? If not, take 1 and ask again. Items further along cost a few more moves.",
+      "It ends with a = [1, 2, 3, 4, 5, 6, 7, 8].",
+    ],
+  },
+  {
+    id: "sieve",
+    title: "Sieve of Eratosthenes",
+    summary: "Crosses out multiples to leave the primes below 30.",
+    source: sieve,
+    views: both,
+    opens: "machine",
+    explain: [
+      "Finds the primes below 30 the way Eratosthenes did over 2,000 years ago.",
+      "Every number starts as 1. For each prime p, every multiple from p × p up is set to 0.",
+      "It can stop at p = 6, since every non-prime below 30 has a factor of 5 or less.",
+      "The 1s left are 2, 3, 5, 7, 11, 13, 17, 19, 23 and 29.",
+    ],
+  },
+  {
     id: "circle",
     title: "Circle",
     summary: "The king draws a circle, and one lap takes about 16 × π steps.",
@@ -172,7 +202,7 @@ export const examples: Example[] = [
     explain: [
       "A Turing machine reads and writes 0s and 1s on a tape. The busy beaver is the one that writes the most 1s before stopping, for its number of states.",
       "This is a 3-state champion. It runs 14 steps and leaves 6 ones.",
-      "The tape is stored as two numbers split at the head, the trick Marvin Minsky used to show counter machines can do anything Turing machines can.",
+      "The tape is an array of 13 cells, and head is the cell being read. In the Machine view each cell is its own tower of queens.",
       "So a Turing machine runs on a counter machine, which runs on chess.",
     ],
   },

@@ -54,6 +54,11 @@ export default function About() {
         king draws.
       </p>
       <p>
+        Arrays have a fixed size: <code>a = [5, 2, 8]</code> or <code>a = [0] * 8</code>, then <code>a[i]</code>, <code>len(a)</code> and swaps like{" "}
+        <code>a[i], a[j] = a[j], a[i]</code>. Each item is its own variable on the board. Reading <code>a[i]</code> asks "is i 0?", takes 1 and
+        asks again until it gets there, so later items cost a few more moves. An index outside the array stops the program in stalemate.
+      </p>
+      <p>
         A program normally ends in checkmate. Use <code>stalemate()</code> to end it in stalemate instead, so the game itself can answer yes or no.
       </p>
 

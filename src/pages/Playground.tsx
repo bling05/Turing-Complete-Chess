@@ -122,8 +122,8 @@ export default function Playground() {
         />
         {"error" in compiled && <p className="warn">{compiled.error}</p>}
         <p className="muted small">
-          Python-style code with whole numbers. <code>plot(a, b)</code> picks the two variables the king's position shows; the program ending is the
-          checkmate. Raw instructions like <code>INC a</code> and <code>JZ a L7</code> work too.
+          Python-style code with whole numbers and arrays like <code>a = [3, 1, 2]</code>. <code>plot(a, b)</code> picks the two variables the
+          king's position shows; the program ending is the checkmate. Raw instructions like <code>INC a</code> and <code>JZ a L7</code> work too.
         </p>
       </div>
       <div className="viewer-pane">

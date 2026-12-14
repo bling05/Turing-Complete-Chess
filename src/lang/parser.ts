@@ -1,7 +1,7 @@
-import type { CompareOp, Expr, Stmt } from "./ast";
+import type { CompareOp, Expr, Stmt, Target } from "./ast";
 import { LangError, tokenize, type Token } from "./lexer";
 
-const KEYWORDS = new Set(["and", "or", "not", "if", "elif", "else", "while", "for", "in", "range", "plot", "pass", "checkmate", "stalemate", "True", "False"]);
+const KEYWORDS = new Set(["and", "or", "not", "if", "elif", "else", "while", "for", "in", "range", "plot", "pass", "checkmate", "stalemate", "len", "True", "False"]);
 const UNSUPPORTED: Record<string, string> = {
   print: "print isn't needed: the variables panel shows every value as it changes",
   def: "functions aren't supported",
@@ -143,14 +143,60 @@ export function parse(source: string): Stmt[] {
       return { kind: "plot", names, line };
     }
 
-    const name = expectName();
+    const first = target();
+    if (isOp(",")) {
+      const targets = [first];
+      while (isOp(",")) {
+        next();
+        targets.push(target());
+      }
+      expectOp("=");
+      const values = [expression()];
+      while (isOp(",")) {
+        next();
+        values.push(expression());
+      }
+      if (values.length !== targets.length) fail(`${targets.length} names on the left but ${values.length} values on the right`, tokens[pos - 1]);
+      return { kind: "multi", targets, values, line };
+    }
+    const { name, index } = first;
     const opToken = peek();
     if (opToken.kind === "op" && ["=", "+=", "-="].includes(opToken.value)) {
       next();
-      return { kind: "assign", name, op: opToken.value as "=" | "+=" | "-=", value: expression(), line };
+      const op = opToken.value as "=" | "+=" | "-=";
+      if (isOp("[")) {
+        if (op !== "=" || index) fail("a list can only be given to a plain name, like a = [1, 2, 3]");
+        return listAssignment(name, line);
+      }
+      if (index) return { kind: "setitem", name, index, op, value: expression(), line };
+      return { kind: "assign", name, op, value: expression(), line };
     }
     if (opToken.kind === "op" && opToken.value === "(") fail(`"${name}" isn't something this language can call`);
     return fail(`expected "=", "+=" or "-=" after ${name}`);
+  }
+
+  function target(): Target {
+    const name = expectName();
+    if (!isOp("[")) return { name };
+    next();
+    const index = expression();
+    expectOp("]");
+    return { name, index };
+  }
+
+  function listAssignment(name: string, line: number): Stmt {
+    next();
+    const items: Expr[] = [];
+    while (!isOp("]")) {
+      items.push(expression());
+      if (!isOp(",")) break;
+      next();
+    }
+    expectOp("]");
+    if (!isOp("*")) return { kind: "array", name, items, line };
+    next();
+    if (items.length !== 1) fail("only a list of one item can be repeated, like [0] * 8");
+    return { kind: "array", name, items, repeat: expression(), line };
   }
 
   function expression(): Expr {
@@ -232,9 +278,23 @@ export function parse(source: string): Stmt[] {
       next();
       return { kind: "num", value: token.value === "True" ? 1 : 0, line };
     }
+    if (isName("len")) {
+      next();
+      expectOp("(");
+      const name = expectName("an array name");
+      expectOp(")");
+      return { kind: "len", name, line };
+    }
+    if (isOp("[")) fail("a list can only be given to a plain name, like a = [1, 2, 3]");
     if (token.kind === "name" && !KEYWORDS.has(token.value)) {
       next();
       if (isOp("(")) fail(`"${token.value}" isn't something this language can call`);
+      if (isOp("[")) {
+        next();
+        const index = expression();
+        expectOp("]");
+        return { kind: "index", name: token.value, index, line };
+      }
       return { kind: "var", name: token.value, line };
     }
     return fail(`expected a number or variable but found ${describe(token)}`);

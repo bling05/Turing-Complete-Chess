@@ -9,7 +9,9 @@ White's moves are scripted by the program, and every Black move is forced. When 
 ## Features
 
 - Python-style code editor with whole numbers, including negatives
-- Examples: addition, doubling, divisibility, the golden ratio, GCD, binary search, a circle, π by area, six queens, the dragon curve and a busy beaver
+- Examples: addition, doubling, divisibility, the golden ratio, GCD, binary search, bubble sort, the sieve of Eratosthenes, a circle, π by area, six queens, the dragon curve and a busy beaver
+- Fixed-size arrays (`a = [5, 2, 8]`, `a[i]`, `len(a)`, swaps), each item its own tower, with a bar chart beside the board
+- A move log in algebraic notation, with checks, mates and disambiguation
 - A ? button on each example that explains how it works
 - Live pictures for some examples: the six queens on a small board, Euclid's squares for GCD, the π area filling in, the busy beaver's tape, and the drawing beside the Machine view for the circle and dragon curve
 - A Machine view where each variable is a queen in a tower and the board decides every zero test

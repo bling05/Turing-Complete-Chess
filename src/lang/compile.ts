@@ -1,6 +1,6 @@
-import { applyArith, applyCompare, type CompareOp, type Expr, type Stmt } from "./ast";
+import { applyArith, applyCompare, type CompareOp, type Expr, type Stmt, type Target } from "./ast";
 import { LangError } from "./lexer";
-import type { Instr, Operation, Program } from "./machine";
+import { slot, type ArrayInfo, type Instr, type Operation, type Program } from "./machine";
 import { parse } from "./parser";
 
 type Label = { pos: number };
@@ -8,12 +8,13 @@ type Draft = (
   | { op: "inc" | "dec"; reg: string }
   | { op: "jz" | "jneg"; reg: string; target: Label }
   | { op: "jmp"; target: Label }
-  | { op: "halt"; stalemate?: boolean }
+  | { op: "halt"; stalemate?: boolean; error?: string }
 ) & { line: number; operation?: number };
 type Outcome = "lt" | "eq" | "gt";
 
 const MAX_CONSTANT = 100_000;
 const MAX_INSTRUCTIONS = 200_000;
+const MAX_SLOTS = 64;
 
 const OUTCOMES: Record<CompareOp, Outcome[]> = {
   "==": ["eq"],
@@ -24,11 +25,12 @@ const OUTCOMES: Record<CompareOp, Outcome[]> = {
   ">=": ["gt", "eq"],
 };
 
-export function constValue(e: Expr): number | undefined {
+function constValue(e: Expr, sizes: Map<string, number>): number | undefined {
   if (e.kind === "num") return e.value;
+  if (e.kind === "len") return sizes.get(e.name);
   if (e.kind !== "arith") return undefined;
-  const a = constValue(e.left);
-  const b = constValue(e.right);
+  const a = constValue(e.left, sizes);
+  const b = constValue(e.right, sizes);
   if (a === undefined || b === undefined) return undefined;
   if ((e.op === "//" || e.op === "%") && b === 0) throw new LangError(e.line, "can't divide by zero");
   return applyArith(e.op, a, b);
@@ -37,9 +39,12 @@ export function constValue(e: Expr): number | undefined {
 function mentions(e: Expr, name: string): boolean {
   switch (e.kind) {
     case "num":
+    case "len":
       return false;
     case "var":
       return e.name === name;
+    case "index":
+      return e.name === name || mentions(e.index, name);
     case "not":
       return mentions(e.operand, name);
     default:
@@ -65,6 +70,33 @@ function plottedNames(statements: Stmt[]): string[] {
   return plot ?? order.slice(0, 2);
 }
 
+// Every array's size, from where it's first given a list. Sizes are known
+// before compiling so len(a) is a plain number everywhere.
+function arraySizes(statements: Stmt[]): Map<string, number> {
+  const sizes = new Map<string, number>();
+  const visit = (stmts: Stmt[]) => {
+    for (const stmt of stmts) {
+      if (stmt.kind === "array") {
+        const copies = stmt.repeat ? constValue(stmt.repeat, sizes) : 1;
+        if (copies === undefined) throw new LangError(stmt.line, "the number of copies must be a fixed number, like [0] * 8");
+        const size = stmt.items.length * copies;
+        if (size < 1) throw new LangError(stmt.line, "an array needs at least one item");
+        if (size > MAX_SLOTS) throw new LangError(stmt.line, `arrays can have at most ${MAX_SLOTS} items`);
+        const known = sizes.get(stmt.name);
+        if (known !== undefined && known !== size) throw new LangError(stmt.line, `${stmt.name} already has ${known} items, and arrays can't change size`);
+        sizes.set(stmt.name, size);
+      }
+      if (stmt.kind === "while" || stmt.kind === "for") visit(stmt.body);
+      if (stmt.kind === "if") {
+        visit(stmt.body);
+        visit(stmt.orelse);
+      }
+    }
+  };
+  visit(statements);
+  return sizes;
+}
+
 // The plotted variables are the Black king's position. Each one also has a
 // shadow copy, and every read uses the copy, so the king only moves when the
 // value really changes.
@@ -79,6 +111,10 @@ function exprText(e: Expr): string {
       return String(e.value);
     case "var":
       return e.name;
+    case "index":
+      return `${e.name}[${exprText(e.index)}]`;
+    case "len":
+      return `len(${e.name})`;
     case "not":
       return `not ${exprText(e.operand)}`;
     default: {
@@ -97,6 +133,8 @@ type CompileOptions = {
 
 export function compile(source: string, { shadows = true, unsigned = false }: CompileOptions = {}): Program {
   const statements = parse(source);
+  const sizes = arraySizes(statements);
+  const constant = (e: Expr) => constValue(e, sizes);
   const plotNames = plottedNames(statements);
   const plotted = new Set(shadows ? plotNames : []);
   const code: Draft[] = [];
@@ -166,9 +204,19 @@ export function compile(source: string, { shadows = true, unsigned = false }: Co
     if (!vars.includes(name)) throw new LangError(at, `${name} is used before it's given a value`);
   }
 
+  // Arrays that have been given a list so far, in the order they were.
+  const arrays: ArrayInfo[] = [];
+  const isArray = (name: string) => arrays.some((a) => a.name === name);
+
   function checkUses(e: Expr) {
-    if (e.kind === "var") use(e.name, e.line);
-    else if (e.kind === "not") checkUses(e.operand);
+    if (e.kind === "var") {
+      if (isArray(e.name)) throw new LangError(e.line, `${e.name} is an array, so pick one item, like ${e.name}[0]`);
+      use(e.name, e.line);
+    } else if (e.kind === "index" || e.kind === "len") {
+      if (!sizes.has(e.name)) throw new LangError(e.line, `${e.name} isn't an array`);
+      if (!isArray(e.name)) throw new LangError(e.line, `${e.name} is used before it's given a list`);
+      if (e.kind === "index") checkUses(e.index);
+    } else if (e.kind === "not") checkUses(e.operand);
     else if (e.kind !== "num") {
       checkUses(e.left);
       checkUses(e.right);
@@ -222,18 +270,52 @@ export function compile(source: string, { shadows = true, unsigned = false }: Co
     });
   }
 
+  // Runs `each` with the register of the item `index` picks. A changing index
+  // is counted down one item at a time, so item k costs k + 1 zero tests.
+  function pick(name: string, index: Expr, each: (reg: string) => void) {
+    const size = sizes.get(name)!;
+    const c = constant(index);
+    if (c !== undefined) {
+      const k = c < 0 ? c + size : c;
+      if (k < 0 || k >= size) throw new LangError(line, `${name}[${c}] is out of range: ${name} has ${size} items`);
+      return each(slot(name, k));
+    }
+    const text = `${name}[${exprText(index)}]`;
+    operation(`find ${text}`, () => {
+      const t = evaluate(index);
+      const outside = label();
+      const end = label();
+      const items = Array.from({ length: size }, label);
+      if (!unsigned) jneg(t, outside);
+      for (const item of items) {
+        jz(t, item);
+        once("dec", t);
+      }
+      mark(outside);
+      emit({ op: "halt", stalemate: true, error: `${text} is out of range on line ${line}`, line });
+      items.forEach((item, k) => {
+        mark(item);
+        each(slot(name, k));
+        jmp(end);
+      });
+      mark(end);
+      release(t);
+    });
+  }
+
   // dst += k * e. The caller makes sure e doesn't read dst.
   function addInto(e: Expr, dst: string, k = 1) {
-    const c = constValue(e);
+    const c = constant(e);
     if (c !== undefined) return add(dst, c * k);
     if (e.kind === "var") return copyInto(readable(e.name), dst, k);
+    if (e.kind === "index") return pick(e.name, e.index, (reg) => copyInto(reg, dst, k));
     if (e.kind === "arith" && (e.op === "+" || (e.op === "-" && !unsigned))) {
       addInto(e.left, dst, k);
       return addInto(e.right, dst, e.op === "+" ? k : -k);
     }
     if (e.kind === "arith" && e.op === "*") {
-      const left = constValue(e.left);
-      const right = constValue(e.right);
+      const left = constant(e.left);
+      const right = constant(e.right);
       if (right !== undefined) return addInto(e.left, dst, k * right);
       if (left !== undefined) return addInto(e.right, dst, k * left);
       return operation(`multiply ${exprText(e.left)} by ${exprText(e.right)}`, () => {
@@ -253,8 +335,8 @@ export function compile(source: string, { shadows = true, unsigned = false }: Co
   function evaluate(e: Expr): string {
     switch (e.kind) {
       case "arith":
-        if ((e.op === "//" || e.op === "%") && constValue(e) === undefined) return divide(e.left, e.right, e.op, e.line);
-        if (e.op === "-" && unsigned && constValue(e) === undefined) {
+        if ((e.op === "//" || e.op === "%") && constant(e) === undefined) return divide(e.left, e.right, e.op, e.line);
+        if (e.op === "-" && unsigned && constant(e) === undefined) {
           const t = evaluate(e.left);
           subtract(t, e.right);
           return t;
@@ -298,7 +380,7 @@ export function compile(source: string, { shadows = true, unsigned = false }: Co
   // Rounds down like Python, so -7 // 2 is -4 and -7 % 2 is 1.
   // t -= e, stopping at 0.
   function subtract(t: string, e: Expr) {
-    const c = constValue(e);
+    const c = constant(e);
     if (c !== undefined) return add(t, -c);
     operation(`take ${exprText(e)} from ${displayName(t)}`, () => {
       const u = evaluate(e);
@@ -315,7 +397,7 @@ export function compile(source: string, { shadows = true, unsigned = false }: Co
   }
 
   function divide(left: Expr, right: Expr, op: "//" | "%", at: number): string {
-    const c = constValue(right);
+    const c = constant(right);
     if (c === undefined) throw new LangError(at, "can only divide by a fixed number, like n // 2");
     if (c === 0) throw new LangError(at, "can't divide by zero");
     if (c < 0) throw new LangError(at, "can only divide by a positive number");
@@ -368,8 +450,8 @@ export function compile(source: string, { shadows = true, unsigned = false }: Co
       return branch({ kind: "compare", op: "!=", left: e, right: { kind: "num", value: 0, line: e.line }, line: e.line }, yes, no);
     }
 
-    const left = constValue(e.left);
-    const right = constValue(e.right);
+    const left = constant(e.left);
+    const right = constant(e.right);
     if (left !== undefined && right !== undefined) return jmp(applyCompare(e.op, left, right) ? yes : no);
 
     const target = (outcome: Outcome) => (OUTCOMES[e.op].includes(outcome) ? yes : no);
@@ -436,6 +518,7 @@ export function compile(source: string, { shadows = true, unsigned = false }: Co
 
   function assign(name: string, op: "=" | "+=" | "-=", value: Expr) {
     if (loopVars.has(name)) throw new LangError(line, `can't change ${name} inside its own for loop`);
+    if (isArray(name)) throw new LangError(line, `${name} is an array: change one item, like ${name}[0] = 1, or give it a whole list`);
     checkUses(value);
     if (op !== "=") use(name, line);
 
@@ -452,6 +535,80 @@ export function compile(source: string, { shadows = true, unsigned = false }: Co
     addInto(value, name, k);
   }
 
+  function declareArray(name: string, items: Expr[], copies: number) {
+    if (vars.includes(name)) throw new LangError(line, `${name} is already a plain variable, so it can't become an array`);
+    items.forEach(checkUses);
+    const size = sizes.get(name)!;
+    const regs = Array.from({ length: size }, (_, k) => slot(name, k));
+    if (!isArray(name)) arrays.push({ name, size });
+    regs.forEach(define);
+    if (copies > 1 && constant(items[0]) === undefined) {
+      const t = evaluate(items[0]);
+      regs.forEach((reg, k) => {
+        clear(reg);
+        if (k < size - 1) copyInto(t, reg, 1);
+        else moveInto(t, reg, 1);
+      });
+      return release(t);
+    }
+    const values = regs.map((_, k) => items[k % items.length]);
+    if (values.some((v) => mentions(v, name))) {
+      const temps = values.map(evaluate);
+      regs.forEach((reg, k) => {
+        clear(reg);
+        moveInto(temps[k], reg, 1);
+      });
+      return release(...temps);
+    }
+    regs.forEach((reg, k) => {
+      clear(reg);
+      addInto(values[k], reg);
+    });
+  }
+
+  function setItem(name: string, index: Expr, op: "=" | "+=" | "-=", value: Expr) {
+    if (!sizes.has(name)) throw new LangError(line, `${name} isn't an array`);
+    if (!isArray(name)) throw new LangError(line, `${name} is used before it's given a list`);
+    checkUses(value);
+    checkUses(index);
+    const k = op === "-=" ? -1 : 1;
+    const c = constant(value);
+    if (c !== undefined) {
+      return pick(name, index, (reg) => {
+        if (op === "=") clear(reg);
+        add(reg, k * c);
+      });
+    }
+    const t = evaluate(value);
+    pick(name, index, (reg) => {
+      if (op === "=") clear(reg);
+      moveInto(t, reg, k);
+    });
+    release(t);
+  }
+
+  // x, y = y, x: works out every value, then stores them left to right.
+  function assignMany(targets: Target[], values: Expr[]) {
+    values.forEach(checkUses);
+    const temps = values.map(evaluate);
+    targets.forEach((target, i) => {
+      if (target.index) {
+        if (!sizes.has(target.name)) throw new LangError(line, `${target.name} isn't an array`);
+        checkUses(target.index);
+        return pick(target.name, target.index, (reg) => {
+          clear(reg);
+          moveInto(temps[i], reg, 1);
+        });
+      }
+      if (loopVars.has(target.name)) throw new LangError(line, `can't change ${target.name} inside its own for loop`);
+      if (isArray(target.name)) throw new LangError(line, `${target.name} is an array: change one item, like ${target.name}[0] = 1`);
+      clear(target.name);
+      define(target.name);
+      moveInto(temps[i], target.name, 1);
+    });
+    release(...temps);
+  }
+
   function block(stmts: Stmt[]) {
     for (const stmt of stmts) statement(stmt);
   }
@@ -461,6 +618,12 @@ export function compile(source: string, { shadows = true, unsigned = false }: Co
     switch (stmt.kind) {
       case "assign":
         return assign(stmt.name, stmt.op, stmt.value);
+      case "setitem":
+        return setItem(stmt.name, stmt.index, stmt.op, stmt.value);
+      case "array":
+        return declareArray(stmt.name, stmt.items, stmt.repeat ? constant(stmt.repeat)! : 1);
+      case "multi":
+        return assignMany(stmt.targets, stmt.values);
       case "while": {
         const top = label();
         const body = label();
@@ -533,6 +696,7 @@ export function compile(source: string, { shadows = true, unsigned = false }: Co
   code.push({ op: "halt", line });
 
   for (const name of plot?.names ?? []) {
+    if (sizes.has(name)) throw new LangError(plot!.line, `${name} is an array, and only plain variables can be plotted`);
     if (!vars.includes(name)) throw new LangError(plot!.line, `${name} is never given a value, so it can't be plotted`);
   }
 
@@ -543,5 +707,5 @@ export function compile(source: string, { shadows = true, unsigned = false }: Co
     }
   }
   temps.push(...[...plotted].map(shadow));
-  return { instrs, vars, temps, plot: plotNames, plotLine: plot?.line, operations, unsigned };
+  return { instrs, vars, arrays, temps, plot: plotNames, plotLine: plot?.line, operations, unsigned };
 }

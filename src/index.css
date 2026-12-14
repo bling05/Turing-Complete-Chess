@@ -760,3 +760,26 @@ main.full {
 .visual {
   width: min(42%, 240px);
 }
+
+.array-bars {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(42%, 260px);
+  pointer-events: none;
+}
+
+.array-bars .visual {
+  position: static;
+  width: 100%;
+}
+
+.array-values {
+  max-width: 22rem;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.85rem;
+  white-space: normal;
+}

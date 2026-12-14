@@ -13,7 +13,7 @@ export type Token =
   | { kind: "op"; value: string; line: number }
   | { kind: "newline" | "indent" | "dedent" | "eof"; line: number };
 
-const OPS = ["//", "==", "!=", "<=", ">=", "+=", "-=", "+", "-", "*", "/", "%", "<", ">", "=", "(", ")", ":", ","];
+const OPS = ["//", "==", "!=", "<=", ">=", "+=", "-=", "+", "-", "*", "/", "%", "<", ">", "=", "(", ")", "[", "]", ":", ","];
 
 export function tokenize(source: string): Token[] {
   const tokens: Token[] = [];

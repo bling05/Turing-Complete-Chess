@@ -10,8 +10,9 @@ const ARGS: Record<string, string[]> = {
   halt: [],
   stalemate: [],
 };
-const NAME = /^[A-Za-z_][\w']*$/;
-const RAW_LINE = /^([\w']+:\s*)?(inc|dec|jz|jneg|jmp|halt|stalemate|plot)(\s+[\w']+)*$/i;
+// Array items are registers like a[3].
+const NAME = /^[A-Za-z_][\w'[\]]*$/;
+const RAW_LINE = /^([\w']+:\s*)?(inc|dec|jz|jneg|jmp|halt|stalemate|plot)(\s+[\w'[\]]+)*$/i;
 
 const code = (text: string) => text.replace(/#.*/, "").trim();
 

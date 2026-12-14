@@ -11,7 +11,7 @@ export const NEEDS: Record<VisualKind, string[]> = {
   golden: ["a", "b"],
   gcd: ["a", "b"],
   pi: ["r", "x", "y", "inside"],
-  beaver: ["left", "right", "state", "steps"],
+  beaver: ["tape[0]", "head", "state", "steps"],
   search: ["secret", "low", "high"],
   path: ["x", "y"],
 };
@@ -163,13 +163,10 @@ function Pi({ get }: { get: (name: string) => number }) {
 // The Turing machine's tape: left holds the cells left of the head, nearest
 // first, and right holds the head's cell and the cells to its right.
 function Beaver({ get }: { get: (name: string) => number }) {
-  const left = Math.max(get("left"), 0);
-  const right = Math.max(get("right"), 0);
-  const state = get("state");
-  const side = 6;
   const cells: number[] = [];
-  for (let i = side; i >= 1; i--) cells.push(Math.floor(left / 2 ** (i - 1)) % 2);
-  for (let i = 0; i <= side; i++) cells.push(Math.floor(right / 2 ** i) % 2);
+  for (let i = 0; i < 13; i++) cells.push(get(`tape[${i}]`));
+  const head = get("head");
+  const state = get("state");
   const names = ["halted", "A", "B", "C"];
   return (
     <svg className="visual" viewBox="-2 -14 106 40" aria-label="The Turing machine's tape">
@@ -178,13 +175,13 @@ function Beaver({ get }: { get: (name: string) => number }) {
       </text>
       {cells.map((cell, i) => (
         <g key={i}>
-          <rect x={i * 7.6} y={0} width={7} height={9} fill={cell ? GOLD : "#262421"} stroke={i === side ? ACCENT : "#404040"} strokeWidth={i === side ? 1.2 : 0.5} />
+          <rect x={i * 7.6} y={0} width={7} height={9} fill={cell ? GOLD : "#262421"} stroke={i === head ? ACCENT : "#404040"} strokeWidth={i === head ? 1.2 : 0.5} />
           <text x={i * 7.6 + 3.5} y={6.6} fontSize={5.5} textAnchor="middle" fill={cell ? "#161512" : TEXT}>
             {cell}
           </text>
         </g>
       ))}
-      <text x={side * 7.6 + 3.5} y={17} fontSize={6} textAnchor="middle" fill={ACCENT}>
+      <text x={head * 7.6 + 3.5} y={17} fontSize={6} textAnchor="middle" fill={ACCENT}>
         ▲ head
       </text>
     </svg>
@@ -250,6 +247,34 @@ function Path({ history, step, from = 0 }: Pick<Part, "history" | "step" | "from
     <svg className="visual" viewBox={`${-pad} ${-pad} ${maxX - minX + 2 * pad} ${maxY - minY + 2 * pad}`} aria-label="The path drawn so far">
       <polyline points={line} fill="none" stroke={ACCENT} strokeWidth={size / 120} strokeLinejoin="round" />
       <circle cx={points[last] - minX} cy={maxY - points[last + 1]} r={size / 50} fill={GOLD} />
+    </svg>
+  );
+}
+
+// An array as bars, one per item. `active` is the item being read or written.
+export function ArrayBars({ name, values, active, top }: { name: string; values: number[]; active?: number; top: number }) {
+  const width = 100 / values.length;
+  const low = Math.min(0, ...values);
+  const span = Math.max(top - low, 1);
+  const zero = 40 * (top / span);
+  return (
+    <svg className="visual array" viewBox={`-4 -12 108 ${values.length <= 16 ? 62 : 56}`} aria-label={`The items of ${name}`}>
+      <text x={0} y={-4} fontSize={6} fill={TEXT}>
+        {name}
+      </text>
+      {values.map((v, k) => {
+        const h = (40 * Math.abs(v)) / span;
+        return (
+          <g key={k}>
+            <rect x={k * width + width * 0.1} y={v >= 0 ? zero - h : zero} width={width * 0.8} height={Math.max(h, 0.4)} fill={k === active ? GOLD : ACCENT} opacity={0.85} />
+            {values.length <= 16 && (
+              <text x={k * width + width / 2} y={47} fontSize={Math.min(5, width * 0.6)} textAnchor="middle" fill={k === active ? GOLD : TEXT}>
+                {v}
+              </text>
+            )}
+          </g>
+        );
+      })}
     </svg>
   );
 }

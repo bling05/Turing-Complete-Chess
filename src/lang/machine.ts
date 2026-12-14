@@ -2,15 +2,21 @@ export type Instr = (
   | { op: "inc" | "dec"; reg: string }
   | { op: "jz" | "jneg"; reg: string; target: number }
   | { op: "jmp"; target: number }
-  | { op: "halt"; stalemate?: boolean }
+  | { op: "halt"; stalemate?: boolean; error?: string }
 ) & { line: number; operation?: number };
 
 // A named piece of work, like "add b into a", and the registers it touches.
 export type Operation = { label: string; regs: string[]; parent?: number };
 
+// An array's slots are the registers name[0], name[1] and so on.
+export type ArrayInfo = { name: string; size: number };
+
+export const slot = (name: string, k: number) => `${name}[${k}]`;
+
 export type Program = {
   instrs: Instr[];
   vars: string[];
+  arrays?: ArrayInfo[];
   temps: string[];
   plot: string[];
   // The line of the plot statement, where a drawing of the path starts.
@@ -27,6 +33,8 @@ export type MachineState = {
   halted: boolean;
   // The program ended with stalemate() rather than checkmate.
   stalemate?: boolean;
+  // Why the program stopped early, like an index out of range. It ends in stalemate.
+  error?: string;
 };
 
 export function initialState(program: Program): MachineState {
@@ -60,6 +68,7 @@ export function step(program: Program, state: MachineState) {
     case "halt":
       state.halted = true;
       state.stalemate = instr.stalemate;
+      state.error = instr.error;
       break;
   }
   if (state.pc >= program.instrs.length) state.halted = true;

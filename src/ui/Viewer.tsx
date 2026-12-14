@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { inCheck, isAttacked, legalMoves } from "../chess/rules";
-import { formatProgram, type Program } from "../lang/machine";
+import { formatProgram, slot, type Program } from "../lang/machine";
 import { MachineRun } from "../sim/machineRun";
 import { UNIT } from "../sim/stage";
 import { Timeline, type View } from "../sim/timeline";
 import BoardView, { type Bounds, type Guide, type Heat, type Highlight } from "./BoardView";
 import Confetti from "./Confetti";
-import Visual, { NEEDS, type VisualKind } from "./Visual";
+import Visual, { ArrayBars, NEEDS, type VisualKind } from "./Visual";
 import { machineBounds, machineParts, machineStart, registerValue } from "./machineParts";
 
 const SPEEDS = [1, 4, 16, 64, 256, 1024, 4096, 16384, 65536];
@@ -376,6 +376,20 @@ export default function Viewer({
 
   const shaking = endedAt > 0 && !stalemate && now - endedAt < SHAKE_MS;
 
+  // The array item the latest instruction touched, kept while helpers work.
+  const touched = useRef<{ timeline: Timeline; reg?: string }>({ timeline });
+  if (touched.current.timeline !== timeline) touched.current = { timeline };
+  const instr = pc === undefined ? undefined : program.instrs[pc];
+  if (instr && "reg" in instr && instr.reg.endsWith("]")) touched.current.reg = instr.reg;
+  const arrayTops = useRef(new Map<string, number>());
+  const arrays = (program.arrays ?? []).slice(0, 2).map(({ name, size }) => {
+    const values = Array.from({ length: size }, (_, k) => timeline.valueAt(settledStep, program.vars.indexOf(slot(name, k))));
+    const top = Math.max(arrayTops.current.get(name) ?? 1, ...values);
+    arrayTops.current.set(name, top);
+    const active = touched.current.reg?.startsWith(`${name}[`) && !atEnd ? Number(touched.current.reg.slice(name.length + 1, -1)) : undefined;
+    return { name, values, top, active };
+  });
+
   const notes = useRef({ timeline, cache: new Map<number, string>() });
   if (notes.current.timeline !== timeline || notes.current.cache.size > 20_000) notes.current = { timeline, cache: new Map() };
   const logStart = Math.max(ply - LOG_MOVES * 2 + (ply % 2 === 0 ? 0 : 1), 0);
@@ -413,7 +427,14 @@ export default function Viewer({
             from={visual === "path" ? pathStart(timeline) : 0}
           />
         )}
-        {finished && <div className="banner">{stalemate ? "Stalemate!" : "Checkmate!"}</div>}
+        {!visual && arrays.length > 0 && (
+          <div className="array-bars">
+            {arrays.map((a) => (
+              <ArrayBars key={a.name} {...a} />
+            ))}
+          </div>
+        )}
+        {finished && <div className="banner">{timeline.run.machine.error ? `Stopped: ${timeline.run.machine.error}` : stalemate ? "Stalemate!" : "Checkmate!"}</div>}
       </div>
 
       <div className="controls">
@@ -493,7 +514,16 @@ export default function Viewer({
         <div className="viewer-info">
           <table className="variables">
             <tbody>
+              {(program.arrays ?? []).map(({ name, size }) => (
+                <tr key={name}>
+                  <td>{name}</td>
+                  <td colSpan={3} className="array-values">
+                    [{Array.from({ length: size }, (_, k) => format(values[program.vars.indexOf(slot(name, k))])).join(", ")}]
+                  </td>
+                </tr>
+              ))}
               {program.vars.map((name, i) => {
+                if (name.endsWith("]")) return null;
                 const axis = view === "graph" ? program.plot.indexOf(name) : -1;
                 const station = machineRun?.station(name);
                 return (

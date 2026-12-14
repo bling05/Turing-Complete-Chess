@@ -389,3 +389,43 @@ The machine view has thousands of pieces (golden ratio's tallest tower is about 
 - **Negative numbers in the machine:** a second tube for values below zero, plus a "is it negative?" sensor.
 - **Shorter walks:** route jumps instead of walking straight along the corridor, or use a two-row corridor.
 - **Graph-view gadget outlines:** the same Parts idea for the graph view's rook prison and knight lanes.
+
+## 12. Arrays (plan)
+
+Fixed-size arrays, so sorting and similar programs can be written. No new chess gadgets: every array slot is an ordinary register, and indexing is compiled into zero tests the board already does.
+
+### Language
+
+- `a = [5, 2, 8, 1]` makes an array of 4. `a = [0] * 8` makes 8 zeros. The size is fixed from then on; assigning a list of another size is an error.
+- `a[i]` reads a slot anywhere a number can go, including inside another index: `a[b[i]]`.
+- `a[i] = v`, `a[i] += v`, `a[i] -= v` write a slot.
+- `len(a)` is the size, as a constant, so `for i in range(len(a)):` works.
+- `x, y = y, x` and `a[i], a[j] = a[j], a[i]` swap: every value on the right is worked out first, then stored.
+- A constant negative index counts from the end, like Python. An index outside the array while running stops the program with stalemate and the message "index out of range on line N".
+- Arrays can't be plotted or copied whole (`b = a` is an error that says to copy slot by slot). At most 64 slots per array.
+
+### Compiling
+
+- Slot k of `a` is the register `a[k]`. Slots are made when the array is declared, in order, so they are named variables that keep their order in the machine view and stand side by side as a bar chart of queen towers.
+- A constant index is just that register.
+- A changing index is worked out into a temp t, then a chain: is t 0? If not, take 1 and ask again, up to the last slot. Each answer jumps to code for that one slot. If t is still not 0 after the last slot, or below 0, it's out of range. Reaching slot k costs k + 1 zero tests, so arrays stay small.
+- Reads copy the chosen slot into the destination. Writes work out the value into a temp first, then go down the chain and move the temp into the chosen slot, so `a[i] = a[i] + a[j]` can't trip over itself.
+- `len(a)` is replaced by the size before compiling, so it costs nothing.
+
+### Showing it
+
+- The variables table lists each slot as `a[0]`, `a[1]` and so on.
+- Any program with an array gets a bar chart in the corner of the board, in both views. The slot the current instruction is reading or writing is highlighted.
+- In the Machine view the towers of an array sit next to each other, so the towers themselves are a bar chart.
+
+### Examples to try, measured before they go in
+
+- Bubble sort of 8 small numbers. Candidate for the front page.
+- Sieve of Eratosthenes: crossing out non-primes below 30.
+- Rewrites that arrays might make shorter or cheaper: the dragon curve's bits (`b[k]` in a loop instead of a long `elif` chain), the busy beaver's tape as an array of cells, six queens with backtracking. Keep whichever versions are cheaper or much clearer at about the same cost.
+
+### Checks
+
+- The reference interpreter runs arrays too, and the random program tests include array reads, writes and swaps.
+- Tests for out-of-range indexes, negative constant indexes, `len`, swaps and nested indexes.
+- Every new example plays with every move checked, like the others.
