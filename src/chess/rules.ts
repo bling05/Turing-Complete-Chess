@@ -72,6 +72,34 @@ const has = (board: Board, x: number, y: number, by: Color, kind: Kind) => {
   return piece?.color === by && piece.kind === kind;
 };
 
+// Pieces of one kind and color that attack the square: the step and jump
+// squares for short-range pieces, the nearest piece on each line for sliders.
+export function attackersOf(board: Board, x: number, y: number, by: Color, kind: Kind): Square[] {
+  const found: Square[] = [];
+  const near = (steps: number[][]) => {
+    for (const [dx, dy] of steps) if (has(board, x + dx, y + dy, by, kind)) found.push({ x: x + dx, y: y + dy });
+  };
+  if (kind === "n") near(KNIGHT_JUMPS);
+  else if (kind === "k") near(KING_STEPS);
+  else if (kind === "p") near([-1, 1].map((dx) => [dx, -forward(by)]));
+  else {
+    for (const line of LINES) {
+      const straight = line === "row" || line === "col";
+      if ((kind === "r" && !straight) || (kind === "b" && straight)) continue;
+      const [id, pos] = lineOf(line, x, y);
+      const list = board.occupied(line, id);
+      const i = lowerBound(list, pos);
+      const after = list[i] === pos ? i + 1 : i;
+      for (const p of [list[i - 1], list[after]]) {
+        if (p === undefined) continue;
+        const square = squareOn(line, id, p);
+        if (has(board, square.x, square.y, by, kind)) found.push(square);
+      }
+    }
+  }
+  return found;
+}
+
 // Works backwards from the square: short-range attackers first, then the
 // nearest piece in each of the eight directions.
 export function isAttacked(board: Board, x: number, y: number, by: Color): boolean {

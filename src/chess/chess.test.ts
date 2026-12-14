@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Board, type Kind } from "./board";
+import { notation } from "./notation";
 import { inCheck, isAttacked, isLegal, legalMoves, status } from "./rules";
 
 const blackTargets = (board: Board) =>
@@ -128,5 +129,44 @@ describe("line index", () => {
     expect(performance.now() - start).toBeLessThan(1000);
     board.set(0, 1500, { color: "w", kind: "n" });
     expect(inCheck(board, "b")).toBe(false);
+  });
+});
+
+describe("notation", () => {
+  const move = (fx: number, fy: number, tx: number, ty: number) => ({ from: { x: fx, y: fy }, to: { x: tx, y: ty } });
+
+  it("writes a plain move and leaves the board as it was", () => {
+    const board = place({ "0,0": "R", "20,20": "K", "-20,-20": "k" });
+    expect(notation(board, move(0, 0, 0, 5))).toBe("R0,5");
+    expect(board.get(0, 0)?.kind).toBe("r");
+    expect(board.get(0, 5)).toBeUndefined();
+  });
+
+  it("adds the column, row or square when two pieces could go", () => {
+    const columns = place({ "0,0": "R", "6,0": "R", "20,20": "K", "-20,-20": "k" });
+    expect(notation(columns, move(0, 0, 3, 0))).toBe("R[0]3,0");
+    const rows = place({ "0,0": "R", "0,6": "R", "20,20": "K", "-20,-20": "k" });
+    expect(notation(rows, move(0, 0, 0, 3))).toBe("R[,0]0,3");
+    const both = place({ "0,0": "Q", "4,0": "Q", "0,4": "Q", "20,23": "K", "-20,-7": "k" });
+    expect(notation(both, move(0, 0, 4, 4))).toBe("Q[0,0]4,4");
+  });
+
+  it("skips a piece that is pinned", () => {
+    const board = place({ "0,0": "R", "6,0": "R", "6,-2": "K", "6,5": "q", "-20,-20": "k" });
+    expect(notation(board, move(0, 0, 3, 0))).toBe("R3,0");
+  });
+
+  it("marks captures, check and checkmate", () => {
+    const capture = place({ "0,0": "R", "0,5": "n", "20,20": "K", "-20,-20": "k" });
+    expect(notation(capture, move(0, 0, 0, 5))).toBe("Rx0,5");
+    const check = place({ "0,0": "R", "20,20": "K", "5,5": "k" });
+    expect(notation(check, move(0, 0, 0, 5))).toBe("R0,5+");
+    const mate = place({ "0,0": "k", "5,1": "Q", "0,5": "R", "0,-3": "N", "20,20": "K" });
+    expect(notation(mate, move(5, 1, 0, 1))).toBe("Q0,1#");
+  });
+
+  it("writes a pawn capture with its column", () => {
+    const board = place({ "0,0": "P", "1,1": "n", "20,20": "K", "-20,-20": "k" });
+    expect(notation(board, move(0, 0, 1, 1))).toBe("[0]x1,1");
   });
 });

@@ -599,6 +599,51 @@ main.full {
   color: var(--muted);
 }
 
+.moves {
+  min-width: 17rem;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.82rem;
+}
+
+.moves h3 {
+  margin: 0 0 0.3rem;
+  font-family: inherit;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.moves ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.moves li {
+  display: grid;
+  grid-template-columns: 5.5rem 1fr 1fr;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.moves li > :first-child {
+  text-align: right;
+}
+
+.moves button {
+  padding: 0 0.3rem;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.moves button.current {
+  background: rgba(54, 146, 231, 0.3);
+  color: var(--bright);
+}
+
 .raw li.plot {
   list-style: none;
 }

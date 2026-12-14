@@ -71,6 +71,36 @@ function Sparkline({ timeline, index, end }: { timeline: Timeline; index: number
   );
 }
 
+const LOG_MOVES = 10;
+
+// The latest moves, White and Black side by side. Clicking one goes to it.
+function MoveLog({ start, end, text, onPick }: { start: number; end: number; text: Map<number, string>; onPick: (ply: number) => void }) {
+  const rows = [];
+  for (let white = start - (start % 2); white < end; white += 2) {
+    const cell = (i: number) =>
+      i < end ? (
+        <button className={i === end - 1 ? "current" : undefined} onClick={() => onPick(i)}>
+          {text.get(i)}
+        </button>
+      ) : (
+        <span />
+      );
+    rows.push(
+      <li key={white}>
+        <span className="muted">{format(white / 2 + 1)}.</span>
+        {cell(white)}
+        {cell(white + 1)}
+      </li>,
+    );
+  }
+  return (
+    <div className="moves">
+      <h3>Moves</h3>
+      {rows.length ? <ol>{rows}</ol> : <p className="muted">No moves yet.</p>}
+    </div>
+  );
+}
+
 // The step just before the first instruction after the plot line, so a
 // drawing of the path skips the setup.
 function pathStart(timeline: Timeline) {
@@ -346,6 +376,11 @@ export default function Viewer({
 
   const shaking = endedAt > 0 && !stalemate && now - endedAt < SHAKE_MS;
 
+  const notes = useRef({ timeline, cache: new Map<number, string>() });
+  if (notes.current.timeline !== timeline || notes.current.cache.size > 20_000) notes.current = { timeline, cache: new Map() };
+  const logStart = Math.max(ply - LOG_MOVES * 2 + (ply % 2 === 0 ? 0 : 1), 0);
+  if (!compact) timeline.describe(logStart, ply, notes.current.cache);
+
   return (
     <div ref={rootRef} className={compact ? "viewer compact" : "viewer"}>
       <div className={shaking ? "viewer-board shake" : "viewer-board"}>
@@ -488,6 +523,7 @@ export default function Viewer({
               })}
             </tbody>
           </table>
+          <MoveLog start={logStart} end={ply} text={notes.current.cache} onPick={(i) => seek(i + 1)} />
           {showRaw && (
             <ol className="raw" ref={rawRef}>
               <li className="plot">{" ".repeat(7)}PLOT {program.plot.join(" ")}</li>

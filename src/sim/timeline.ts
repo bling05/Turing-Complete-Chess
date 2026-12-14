@@ -1,5 +1,6 @@
 import type { Board } from "../chess/board";
 import type { Program } from "../lang/machine";
+import { notation } from "../chess/notation";
 import { MachineRun } from "./machineRun";
 import { IntList } from "./moves";
 import { Run } from "./run";
@@ -134,6 +135,19 @@ export class Timeline {
       this.cursor.move({ from: to, to: from });
     }
     return this.cursor;
+  }
+
+  // Notation for moves `from` up to `to`, kept in `cache`. Walks the shared
+  // board forward through them once, then puts it back.
+  describe(from: number, to: number, cache: Map<number, string>) {
+    const back = this.cursorPly;
+    let moved = false;
+    for (let i = Math.max(from, 0); i < to; i++) {
+      if (cache.has(i)) continue;
+      cache.set(i, notation(this.boardAt(i), this.moves.at(i)));
+      moved = true;
+    }
+    if (moved) this.boardAt(back);
   }
 
   // Runs `look` on the board after `ply` moves, then puts the shared board back where it was.
