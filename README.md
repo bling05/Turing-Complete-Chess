@@ -9,19 +9,13 @@ White's moves are scripted by the program, and every Black move is forced. When 
 ## Features
 
 - Python-style code editor with whole numbers, including negatives
-- Examples: addition, doubling, divisibility, the golden ratio, GCD, binary search, bubble sort, the sieve of Eratosthenes, a circle, π by area, six queens and the dragon curve
+- Examples: addition, doubling, divisibility, the golden ratio, GCD, binary search, bubble sort, the sieve of Eratosthenes, a circle, π by area, six queens and the dragon curve, with visualizations
 - Fixed-size arrays (`a = [5, 2, 8]`, `a[i]`, `len(a)`, swaps), each item its own tower, with a bar chart beside the board
 - A move log in algebraic notation, with checks, mates and disambiguation
-- A ? button on each example that explains how it works
-- Live pictures for some examples: the six queens on a small board, Euclid's squares for GCD, the π area filling in, and the drawing beside the Machine view for the circle and dragon curve
 - A Machine view where each variable is a queen in a tower and the board decides every zero test
 - Negative numbers in the Machine view, using a second tower that counts down
 - Programs can end in checkmate or stalemate, so the game itself can answer yes or no
 - A halting bishop pair that delivers the final mate
-- A zoom slider, and a Fit button that frames every part
-- Layers for a unit grid, axis labels, a heat map and the running line of code
-- Playback from 1 to 65,536 moves per second
-- Shareable links for your own programs
 - Works on phones
 
 ## Running locally
