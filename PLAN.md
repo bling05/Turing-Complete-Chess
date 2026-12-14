@@ -329,7 +329,7 @@ Every gadget below was played on the real engine in a prototype (`.claude/statio
 | Zero test (pocket {K, K+1}, king on K) | Shutter 1 opens, king → K+1. Shutter 2 opens, king → K (if the value is 0 this is a check from the dock queen). Back walker K−1 → K−3, king → **K−1 if zero, K+1 if not**. |
 | Zero test, tidy if zero | front walker K+2 → K, king → K−2; shutter 2 closes, king → K−1; shutter 1 closes, king → K−2. Pocket is now {K−2, K−1}. |
 | Zero test, tidy if not zero | shutter 1 closes, king → K; back walker K−3 → K−1, king → K+1; shutter 2 closes, king → K. Pocket {K, K+1}. |
-| Halt (king on P+1) | Halt queen slides along row −3 to P+6, king → P; tempo so the king is on P+1; queen moves up to (P+6, 0). Checkmate. |
+| Halt (king on P) | Halt queen slides along row −3 to P+6, king → P+1; queen moves up to (P+6, 0), checking along the corridor. Checkmate. |
 
 Why the zero test is honest: White's three moves are the same whatever the value. If the value is 0, the dock queen's diagonal hits K+1, so the king must go left. Otherwise the tower queen's column hits K−1, so the king must go right.
 
