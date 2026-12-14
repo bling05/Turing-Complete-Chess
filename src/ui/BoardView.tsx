@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { Board, Square } from "../chess/board";
+import { moverAt, type Build } from "./building";
 import { pieceImage, piecesReady } from "./pieces";
 
 export type Highlight = Square & { color: string; shape: "fill" | "dot" | "ring" };
@@ -18,6 +19,8 @@ export type Outline = Bounds & { label?: string; color: string; glow?: boolean; 
 // A line of attack, drawn from the centre of one square to another.
 export type Ray = { from: Square; to: Square; color: string };
 
+type Camera = Square & { scale: number };
+
 type Props = {
   board: Board;
   version: number;
@@ -30,7 +33,9 @@ type Props = {
   rays?: Ray[];
   label?: string;
   follow?: Square;
-  fit?: Bounds & { key: number };
+  // `glide`: milliseconds the camera takes to get there.
+  fit?: Bounds & { key: number; glide?: number };
+  build?: Build;
   flashUntil?: number;
   center?: Square;
   scale?: number;
@@ -75,6 +80,14 @@ export default function BoardView(props: Props) {
   const redraw = useRef(() => {});
   const fitKey = useRef<number>(undefined);
   const lastTouched = useRef(-Infinity);
+  const glide = useRef<{ from: Camera; to: Camera; start: number; ms: number }>(undefined);
+
+  // The person moved the camera.
+  const touch = () => {
+    lastTouched.current = performance.now();
+    glide.current = undefined;
+    propsRef.current.onCamera?.();
+  };
 
   useEffect(() => {
     propsRef.current = props;
@@ -83,11 +96,12 @@ export default function BoardView(props: Props) {
       fitKey.current = props.fit.key;
       const { width, height } = canvas.getBoundingClientRect();
       const { minX, maxX, minY, maxY } = props.fit;
-      camera.current.x = (minX + maxX + 1) / 2;
-      camera.current.y = (minY + maxY + 1) / 2;
       const scale = Math.min((width - 24) / (maxX - minX + 1), (height - 24) / (maxY - minY + 1));
-      camera.current.scale = Math.min(Math.max(scale, MIN_SCALE), 48);
-      lastTouched.current = performance.now();
+      const to = { x: (minX + maxX + 1) / 2, y: (minY + maxY + 1) / 2, scale: Math.min(Math.max(scale, MIN_SCALE), 48) };
+      const now = performance.now();
+      glide.current = props.fit.glide ? { from: { ...camera.current }, to, start: now, ms: props.fit.glide } : undefined;
+      if (!glide.current) camera.current = to;
+      lastTouched.current = now;
     }
     redraw.current();
   });
@@ -100,6 +114,8 @@ export default function BoardView(props: Props) {
     function draw() {
       frame = 0;
       const { board, highlights = [], trail, guides = [], graph, heat, outlines = [], rays = [], label, follow, flashUntil = 0 } = propsRef.current;
+      const now = performance.now();
+      const build = propsRef.current.build && now < propsRef.current.build.end ? propsRef.current.build : undefined;
       const { width, height } = canvas.getBoundingClientRect();
       const ratio = window.devicePixelRatio || 1;
       if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
@@ -107,6 +123,19 @@ export default function BoardView(props: Props) {
         canvas.height = Math.round(height * ratio);
       }
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+
+      if (glide.current) {
+        const { from, to, start, ms } = glide.current;
+        const t = Math.min(Math.max((now - start) / ms, 0), 1);
+        const eased = t * t * (3 - 2 * t);
+        camera.current = {
+          x: from.x + (to.x - from.x) * eased,
+          y: from.y + (to.y - from.y) * eased,
+          scale: from.scale * (to.scale / from.scale) ** eased,
+        };
+        if (t === 1) glide.current = undefined;
+        request();
+      }
 
       const cam = camera.current;
       if (follow && performance.now() - lastTouched.current > FOLLOW_PAUSE_MS) {
@@ -159,12 +188,16 @@ export default function BoardView(props: Props) {
       }
 
       const box = (o: Bounds) => ({ left: screenX(o.minX), right: screenX(o.maxX + 1), top: screenY(o.maxY), bottom: screenY(o.minY - 1) });
+      // Outlines fade in once the pieces they describe are nearly there.
+      const outlineAlpha = build ? Math.max((now - build.start) / (build.end - build.start), 0) ** 4 : 1;
+      ctx.globalAlpha = outlineAlpha;
       for (const o of outlines) {
         if (!o.glow) continue;
         const { left, right, top, bottom } = box(o);
         ctx.fillStyle = o.color.replace(/[\d.]+\)$/, "0.16)");
         ctx.fillRect(left, top, right - left, bottom - top);
       }
+      ctx.globalAlpha = 1;
 
       const pixelsPerUnit = graph ? graph.unit * s : 0;
       const step = graph ? tickStep(pixelsPerUnit, graph.axes ? TICK_GAP : 12) : 1;
@@ -272,11 +305,24 @@ export default function BoardView(props: Props) {
         for (let x = minX; x <= maxX; x++) {
           for (let y = minY; y <= maxY; y++) {
             const piece = board.get(x, y);
-            if (piece) drawPiece(x, y, piece.color, pieceImage(piece));
+            if (piece && !build?.settled.has(`${x},${y}`)) drawPiece(x, y, piece.color, pieceImage(piece));
           }
         }
       } else {
-        for (const { x, y, piece } of board.piecesIn(minX, maxX, minY, maxY)) drawPiece(x, y, piece.color, undefined);
+        for (const { x, y, piece } of board.piecesIn(minX, maxX, minY, maxY)) {
+          if (!build?.settled.has(`${x},${y}`)) drawPiece(x, y, piece.color, undefined);
+        }
+      }
+
+      if (build) {
+        for (const mover of build.movers) {
+          const { x, y, alpha } = moverAt(mover, build.start, now);
+          if (alpha <= 0 || x < minX - 1 || x > maxX + 1 || y < minY - 1 || y > maxY + 1) continue;
+          ctx.globalAlpha = alpha;
+          drawPiece(x, y, mover.piece.color, pieceImage(mover.piece));
+        }
+        ctx.globalAlpha = 1;
+        request();
       }
 
       ctx.lineCap = "round";
@@ -295,6 +341,7 @@ export default function BoardView(props: Props) {
 
       ctx.font = "12px ui-monospace, Consolas, monospace";
       ctx.textBaseline = "middle";
+      ctx.globalAlpha = outlineAlpha;
       for (const o of outlines) {
         const { left, right, top, bottom } = box(o);
         if (right < 0 || left > width || bottom < 0 || top > height) continue;
@@ -316,6 +363,7 @@ export default function BoardView(props: Props) {
         ctx.textAlign = "center";
         ctx.fillText(o.label, lx, ly + 0.5);
       }
+      ctx.globalAlpha = 1;
 
       function tag(text: string, x: number, y: number) {
         const w = Math.max(ctx.measureText(text).width + 8, 22);
@@ -448,8 +496,7 @@ export default function BoardView(props: Props) {
     const onMove = (e: PointerEvent) => {
       const last = pointers.get(e.pointerId);
       if (!last) return;
-      lastTouched.current = performance.now();
-      propsRef.current.onCamera?.();
+      touch();
       if (pointers.size === 2) {
         const other = [...pointers.values()].find((p) => p !== last)!;
         const before = Math.hypot(last.x - other.x, last.y - other.y);
@@ -477,8 +524,7 @@ export default function BoardView(props: Props) {
 
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      lastTouched.current = performance.now();
-      propsRef.current.onCamera?.();
+      touch();
       zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015));
     };
 
@@ -504,9 +550,8 @@ export default function BoardView(props: Props) {
   }, []);
 
   const onSlide = (value: number) => {
+    touch();
     camera.current.scale = sliderScale(value);
-    lastTouched.current = performance.now();
-    propsRef.current.onCamera?.();
     redraw.current();
   };
 

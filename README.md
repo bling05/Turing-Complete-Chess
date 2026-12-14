@@ -44,6 +44,7 @@ White's moves are written by the compiler, not chosen by an engine. The claim is
 - Negative numbers in the Machine view, using a second tower that counts down
 - Programs can end in checkmate or stalemate, so the game itself can answer yes or no
 - A halting bishop pair that delivers the final mate
+- The board rebuilds itself as you edit the code, with optional sound
 - Works on phones
 
 ## Running locally
@@ -57,7 +58,7 @@ npm run dev
 
 ## Credits
 
-Chess pieces by Cburnett (BSD license, see `public/pieces/LICENSE.md`). Board colors follow lichess.
+Chess pieces by Cburnett (BSD license, see `public/pieces/LICENSE.md`). Wood sounds by Kenney (CC0). Board colors follow lichess.
 
 ## License
 

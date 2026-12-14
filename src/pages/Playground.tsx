@@ -1,14 +1,10 @@
 import { useCallback, useState } from "react";
 import { examples } from "../examples";
-import { compile } from "../lang/compile";
-import { LangError } from "../lang/lexer";
-import type { Program } from "../lang/machine";
-import { isRaw, parseRaw } from "../lang/raw";
-import { machineProgram } from "../sim/machineRun";
 import type { View } from "../sim/timeline";
 import CodeEditor from "../ui/CodeEditor";
 import LanguageGuide from "../ui/LanguageGuide";
 import ExampleHelp from "../ui/ExampleHelp";
+import { useLiveProgram } from "../ui/useLiveProgram";
 import Viewer from "../ui/Viewer";
 
 function encode(source: string): string {
@@ -42,25 +38,13 @@ function startingSource(): string {
   return (examples.find((e) => e.id === params.get("example")) ?? examples[0]).source;
 }
 
-type Compiled = { program: Program; machine?: Program } | { error: string; line: number };
-
-function tryCompile(source: string): Compiled {
-  try {
-    if (isRaw(source)) return { program: parseRaw(source) };
-    const program = compile(source);
-    return { program, machine: machineProgram(source).program };
-  } catch (error) {
-    if (!(error instanceof LangError)) throw error;
-    return { error: `Line ${error.line}: ${error.message}`, line: error.line };
-  }
-}
-
 export default function Playground() {
   const [source, setSource] = useState(startingSource);
-  const [compiled, setCompiled] = useState(() => tryCompile(source));
   const [runningLine, setRunningLine] = useState<number>();
   const [showRaw, setShowRaw] = useState(false);
   const [view, setView] = useState(startingView);
+  const { built, failed, note, playKey, edit, run, load } = useLiveProgram(source, view);
+  const [fitKey, setFitKey] = useState(0);
   const [copied, setCopied] = useState(false);
   const [exampleId, setExampleId] = useState(() => examples.find((e) => e.source === source)?.id);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -68,17 +52,22 @@ export default function Playground() {
 
   const onLine = useCallback((line: number | undefined) => setRunningLine(line), []);
 
-  function run() {
-    setCompiled(tryCompile(source));
+  function onEdit(text: string) {
+    // Loading an example also changes the editor.
+    if (text === source) return;
+    setSource(text);
+    edit(text);
   }
 
   function loadExample(id: string) {
     const example = examples.find((e) => e.id === id);
     if (!example) return;
     setSource(example.source);
-    setCompiled(tryCompile(example.source));
-    setView(example.opens);
-    setExampleId(id);
+    load(example.source, () => {
+      setView(example.opens);
+      setExampleId(id);
+      setFitKey((key) => key + 1);
+    });
   }
 
   async function share() {
@@ -92,7 +81,7 @@ export default function Playground() {
     <div className="playground">
       <div className="editor-pane">
         <div className="row">
-          <button className="primary" onClick={run}>
+          <button className="primary" onClick={() => run(source)}>
             Run
           </button>
           <select value={examples.find((e) => e.source === source)?.id ?? ""} onChange={(e) => loadExample(e.target.value)} aria-label="Load an example">
@@ -118,18 +107,34 @@ export default function Playground() {
         <LanguageGuide />
         <CodeEditor
           value={source}
-          onChange={setSource}
-          runningLine={"program" in compiled ? runningLine : undefined}
-          errorLine={"error" in compiled ? compiled.line : undefined}
+          onChange={onEdit}
+          runningLine={built?.source === source ? runningLine : undefined}
+          errorLine={failed?.source === source ? failed.line : undefined}
         />
-        {"error" in compiled && <p className="warn">{compiled.error}</p>}
+        {failed && <p className="warn">{failed.error}</p>}
+        {note && <p className="muted">{note}</p>}
         <p className="muted small">
           Python-style code with whole numbers and arrays like <code>a = [3, 1, 2]</code>. <code>plot(a, b)</code> picks the two variables the
           king's position shows; the program ending is the checkmate. Raw instructions like <code>INC a</code> and <code>JZ a L7</code> work too.
         </p>
       </div>
       <div className="viewer-pane">
-        {"program" in compiled ? <Viewer program={compiled.program} machine={compiled.machine} view={view} onViewChange={setView} visual={shownExample?.visual} source={source} showRaw={showRaw} onLine={onLine} /> : <div className="empty">Fix the error to run the program.</div>}
+        {built ? (
+          <Viewer
+            program={built.program}
+            machine={built.machine}
+            view={view}
+            onViewChange={setView}
+            visual={shownExample?.visual}
+            source={built.source}
+            showRaw={showRaw}
+            onLine={onLine}
+            playKey={playKey}
+            fitKey={fitKey}
+          />
+        ) : (
+          <div className="empty">Fix the error to run the program.</div>
+        )}
       </div>
       {helpOpen && shownExample && <ExampleHelp example={shownExample} onClose={() => setHelpOpen(false)} />}
     </div>

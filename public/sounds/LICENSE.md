@@ -1,0 +1,1 @@
+The wood sounds are from [Impact Sounds](https://kenney.nl/assets/impact-sounds) by Kenney, released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). They were trimmed and converted to WAV.

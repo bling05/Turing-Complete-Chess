@@ -485,12 +485,25 @@ main.full {
   align-items: center;
 }
 
-.controls button {
+.controls button,
+.layers summary {
   min-width: 2.75rem;
+  padding-inline: 0.7rem;
 }
 
 .controls .play {
   min-width: 5.5rem;
+}
+
+.controls .sound svg {
+  display: block;
+  width: 1.2rem;
+  height: 1.2rem;
+  margin: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
 }
 
 .view-switch {
@@ -534,7 +547,7 @@ main.full {
 }
 
 .layers summary {
-  padding: 0.55rem 1rem;
+  padding-block: 0.55rem;
   border: 1px solid var(--border);
   border-radius: 4px;
   background: var(--surface-2);

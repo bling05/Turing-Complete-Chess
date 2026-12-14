@@ -429,3 +429,26 @@ Fixed-size arrays, so sorting and similar programs can be written. No new chess 
 - The reference interpreter runs arrays too, and the random program tests include array reads, writes and swaps.
 - Tests for out-of-range indexes, negative constant indexes, `len`, swaps and nested indexes.
 - Every new example plays with every move checked, like the others.
+
+## 13. Live board and sound (built)
+
+### Live board
+
+- Half a second after typing stops, the code is checked in a worker and the board is rebuilt. Measured: checking takes up to 130 ms, building under 40 ms.
+- While the code has an error, the last working board stays up and the error shows under the editor.
+- Two edits wait for Run in the Machine view: one that it can't show (the program doesn't finish, or runs too long), and one whose towers need more than 100,000 pieces.
+- Run plays the program from the start.
+
+### Building animation
+
+- Machine view only, with its own checkbox in Layers. On by default, off for people who ask their device for less motion.
+- Towers are matched by variable name. Leftover old and new towers are paired in order, so renaming a variable keeps its tower.
+- Matched towers slide to their new place and stretch or shrink from the top. New ones drop in and removed ones lift away. Knights hop.
+- It takes under a second. Playback waits for it, and seeking skips it.
+- The camera glides to the new view, unless the person has moved it.
+
+### Sound
+
+- A speaker button in the player, off by default and remembered. Small viewers are silent.
+- Move and check sounds play up to 16 moves/s and when stepping by hand. Checkmate and stalemate play at any speed. Dragging the timeline is silent.
+- Moves use wood sounds from Kenney's Impact Sounds (CC0), as WAV so every browser plays them. The notes for check and the endings are generated. Lichess's sounds are AGPL, so they can't be used here.

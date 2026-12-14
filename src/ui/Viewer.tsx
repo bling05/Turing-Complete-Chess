@@ -5,8 +5,10 @@ import { MachineRun } from "../sim/machineRun";
 import { UNIT } from "../sim/stage";
 import { Timeline, type View } from "../sim/timeline";
 import BoardView, { type Bounds, type Guide, type Heat, type Highlight } from "./BoardView";
+import { BUILD_MS, buildAnimation, type Position } from "./building";
 import Confetti from "./Confetti";
 import Visual, { ArrayBars, NEEDS, type VisualKind } from "./Visual";
+import { playSound, unlockSound, type Sound } from "./sounds";
 import { machineBounds, machineParts, machineStart, registerValue } from "./machineParts";
 
 const SPEEDS = [1, 4, 16, 64, 256, 1024, 4096, 16384, 65536];
@@ -14,6 +16,8 @@ const FLASH_MS = 1600;
 const SHAKE_MS = 500;
 const LOOP_PAUSE_MS = 4000;
 const MIN_FIT_SIZE = 24;
+const MAX_SOUND_SPEED = 16;
+const SOUND_KEY = "sound";
 
 const LAYERS = {
   trail: "Trail",
@@ -22,13 +26,14 @@ const LAYERS = {
   heat: "Heat map",
   parts: "Parts",
   rays: "Rays",
+  build: "Building animation",
   step: "Code line",
   forced: "Why moves are forced",
 };
 type Layer = keyof typeof LAYERS;
 const VIEW_LAYERS: Record<View, Layer[]> = {
   graph: ["trail", "grid", "axes", "heat", "step", "forced"],
-  machine: ["parts", "rays", "step", "forced"],
+  machine: ["parts", "rays", "build", "step", "forced"],
 };
 
 type Props = {
@@ -52,6 +57,10 @@ type Props = {
   // A picture of what this example works out, drawn over the board's corner.
   visual?: VisualKind;
   onLine?: (line: number | undefined) => void;
+  // Changing this plays the program from the start.
+  playKey?: number;
+  // Changing this frames the new program even if the person moved the camera.
+  fitKey?: number;
 };
 
 const format = (n: number) => n.toLocaleString("en-US");
@@ -69,6 +78,12 @@ function Sparkline({ timeline, index, end }: { timeline: Timeline; index: number
       <polyline points={points.join(" ")} />
     </svg>
   );
+}
+
+// The sound of the move that led to `ply`.
+function soundAt(timeline: Timeline, ply: number): Sound {
+  if (ply === timeline.moves.length && timeline.run.done) return timeline.run.machine.stalemate ? "stalemate" : "checkmate";
+  return inCheck(timeline.boardAt(ply), "b") ? "check" : "move";
 }
 
 const LOG_MOVES = 10;
@@ -127,6 +142,8 @@ export default function Viewer({
   readout,
   visual,
   onLine,
+  playKey = 0,
+  fitKey = 0,
 }: Props) {
   const view = machine ? requestedView : "graph";
   const program = view === "machine" ? machine! : graphProgram;
@@ -138,7 +155,7 @@ export default function Viewer({
   const [playing, setPlaying] = useState(autoplay);
   const [speed, setSpeed] = useState(initialSpeed);
   const [generated, setGenerated] = useState(0);
-  const [fit, setFit] = useState<Bounds & { key: number }>();
+  const [fit, setFit] = useState<Bounds & { key: number; glide?: number }>();
   // Small boards always follow the king; full ones only when asked.
   const [following, setFollowing] = useState(false);
   const [endedAt, setEndedAt] = useState(0);
@@ -150,6 +167,7 @@ export default function Viewer({
     heat: false,
     parts: true,
     rays: true,
+    build: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     step: false,
     forced: false,
   });
@@ -166,12 +184,52 @@ export default function Viewer({
   }, []);
   const plyRef = useRef(0);
 
+  const [soundOn, setSoundOn] = useState(() => localStorage.getItem(SOUND_KEY) === "on");
+  const sound = soundOn && !compact;
+  useEffect(() => {
+    if (!sound) return;
+    window.addEventListener("pointerdown", unlockSound);
+    window.addEventListener("keydown", unlockSound);
+    return () => {
+      window.removeEventListener("pointerdown", unlockSound);
+      window.removeEventListener("keydown", unlockSound);
+    };
+  }, [sound]);
+  const toggleSound = () => {
+    localStorage.setItem(SOUND_KEY, soundOn ? "off" : "on");
+    setSoundOn(!soundOn);
+    if (!soundOn) unlockSound();
+  };
+
+  // The machine position on screen before this program replaced it.
+  const shownPosition = useRef<Position>(undefined);
+  const build = useMemo(() => {
+    const before = shownPosition.current;
+    if (!layers.build || !before || !machineRun) return undefined;
+    return buildAnimation(before, { run: machineRun, board: timeline.boardAt(0) }, performance.now());
+  }, [timeline]);
+
+  useEffect(() => {
+    if (!build || !sound) return;
+    const timers = build.landings.map((ms) => setTimeout(() => playSound("land"), build.start + ms - performance.now()));
+    return () => timers.forEach(clearTimeout);
+  }, [build, sound]);
+
   useEffect(() => {
     plyRef.current = 0;
     setPly(0);
+    setGenerated(0);
     setPlaying(autoplay);
     setEndedAt(0);
   }, [timeline, autoplay]);
+
+  useEffect(() => {
+    if (!playKey) return;
+    plyRef.current = 0;
+    setPly(0);
+    setEndedAt(0);
+    setPlaying(true);
+  }, [playKey]);
 
   // Off-screen viewers stop generating and playing, so they don't slow the page.
   const rootRef = useRef<HTMLDivElement>(null);
@@ -194,7 +252,7 @@ export default function Viewer({
         timeline.extend(8);
         setGenerated(timeline.moves.length);
       }
-      if (playing) {
+      if (playing && !(build && time < build.end)) {
         carry += speed * dt;
         const advance = Math.floor(carry);
         carry -= advance;
@@ -202,6 +260,8 @@ export default function Viewer({
         if (next !== plyRef.current) {
           plyRef.current = next;
           setPly(next);
+          const ended = next === timeline.moves.length && timeline.run.done;
+          if (sound && (ended || speed <= MAX_SOUND_SPEED)) playSound(soundAt(timeline, next), !ended && speed === MAX_SOUND_SPEED ? 0.5 : 1);
         }
         if (next === timeline.moves.length && timeline.finished) {
           setPlaying(false);
@@ -212,7 +272,7 @@ export default function Viewer({
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [timeline, playing, speed, visible]);
+  }, [timeline, playing, speed, visible, sound, build]);
 
   useEffect(() => {
     if (!endedAt || !loop) return;
@@ -241,7 +301,17 @@ export default function Viewer({
     setPly(next);
   };
 
+  const stepBy = (delta: 1 | -1) => {
+    const next = ply + delta;
+    if (next < 0 || next > timeline.moves.length) return;
+    if (sound) playSound(delta > 0 ? soundAt(timeline, next) : "move");
+    seek(next);
+  };
+
   const board = useMemo(() => timeline.boardAt(ply), [timeline, ply]);
+  useEffect(() => {
+    shownPosition.current = machineRun && { run: machineRun, board };
+  });
   const total = timeline.moves.length;
   const atEnd = ply >= total && timeline.finished;
   const step = timeline.stepAt(ply);
@@ -341,10 +411,16 @@ export default function Viewer({
     setFit({ ...(machineRun ? machineBounds(machineRun) : graphBounds()), key: performance.now() });
   };
 
+  // The fitKey of the machine program last framed.
+  const framed = useRef<number>(undefined);
   useEffect(() => {
+    const edited = framed.current === fitKey;
+    framed.current = machineRun && fitKey;
+    if (!machineRun || (edited && userCamera)) return;
+    setUserCamera(false);
     // Small viewers hold still and show every tower, since following the king jumps around.
-    if (machineRun) setFit({ ...machineStart(machineRun, compact ? Infinity : 6), key: performance.now() });
-  }, [machineRun, compact]);
+    setFit({ ...machineStart(machineRun, compact ? Infinity : 6), key: performance.now(), glide: build && BUILD_MS });
+  }, [machineRun, compact, fitKey]);
 
   const parts = machineRun && machineParts(machineRun, board, ply, { parts: shown("parts"), rays: shown("rays"), pc });
 
@@ -411,6 +487,7 @@ export default function Viewer({
           highlights={highlights}
           follow={(compact ? !machineRun && (playing || atEnd) : following) && !autoFit ? board.kings.b : undefined}
           fit={autoFitView ?? fit}
+          build={ply === 0 ? build : undefined}
           onCamera={() => setUserCamera(true)}
           flashUntil={endedAt && !stalemate ? endedAt + FLASH_MS : 0}
           scale={scale ?? (compact ? 10 : 24)}
@@ -443,13 +520,13 @@ export default function Viewer({
         <button onClick={() => seek(0)} title="Back to start" aria-label="Back to start">
           ⏮
         </button>
-        <button onClick={() => seek(ply - 1)} title="One move back" aria-label="One move back">
+        <button onClick={() => stepBy(-1)} title="One move back" aria-label="One move back">
           ◀
         </button>
         <button className="play" onClick={() => (atEnd ? (seek(0), setPlaying(true)) : setPlaying(!playing))}>
           {playing ? "Pause" : atEnd ? "Replay" : "Play"}
         </button>
-        <button onClick={() => seek(ply + 1)} title="One move forward" aria-label="One move forward">
+        <button onClick={() => stepBy(1)} title="One move forward" aria-label="One move forward">
           ▶
         </button>
         <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))} aria-label="Speed">
@@ -459,6 +536,14 @@ export default function Viewer({
             </option>
           ))}
         </select>
+        {!compact && (
+          <button className="sound" onClick={toggleSound} aria-pressed={soundOn} aria-label="Sound" title={soundOn ? "Turn sound off" : "Turn sound on"}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor" />
+              <path d={soundOn ? "M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" : "M16 9.5l5 5M21 9.5l-5 5"} />
+            </svg>
+          </button>
+        )}
         <button onClick={fitAll}>Fit</button>
         {!compact && (
           <button className={following ? "active" : ""} aria-pressed={following} title="Keep the king in view" onClick={() => setFollowing(!following)}>

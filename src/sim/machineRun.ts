@@ -179,7 +179,7 @@ export class MachineRun {
   }
 }
 
-type MachineCheck = { program?: Program; plies: number; reason?: string };
+type MachineCheck = { program?: Program; plies: number; height: number; reason?: string };
 
 // How many moves the board will take, counted without a board.
 function countPlies(program: Program, plan: Layout) {
@@ -193,14 +193,15 @@ function countPlies(program: Program, plan: Layout) {
 // normal code. Offered when the run fits the move limit.
 export function machineProgram(source: string): MachineCheck {
   const signed = run(compile(source), PROBE_STEPS);
-  if (!signed.halted) return { plies: 0, reason: "the program doesn't finish" };
+  if (!signed.halted) return { plies: 0, height: 0, reason: "the program doesn't finish" };
   const unsigned = compile(source, { shadows: false, unsigned: true });
   const result = run(unsigned, PROBE_STEPS);
   const same = result.halted && result.stalemate === signed.stalemate && unsigned.vars.every((name) => result.regs[name] === signed.regs[name]);
   const program = same ? unsigned : compile(source, { shadows: false });
   const plan = layout(program);
-  if (!plan.halted) return { plies: 0, reason: "the program doesn't finish" };
+  if (!plan.halted) return { plies: 0, height: 0, reason: "the program doesn't finish" };
   const plies = countPlies(program, plan);
-  if (plies > MAX_MACHINE_PLIES) return { plies, reason: "the run is too long" };
-  return { program, plies };
+  const height = plan.highest.reduce((sum, high) => sum + high, 0);
+  if (plies > MAX_MACHINE_PLIES) return { plies, height, reason: "the run is too long" };
+  return { program, plies, height };
 }

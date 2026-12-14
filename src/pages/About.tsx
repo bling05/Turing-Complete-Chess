@@ -64,7 +64,7 @@ export default function About() {
 
       <h2>Credits</h2>
       <p>
-        Chess pieces by Cburnett, used under the BSD license. Board colors follow lichess. Made by{" "}
+        Chess pieces by Cburnett, used under the BSD license. Wood sounds by <a href="https://kenney.nl">Kenney</a>. Board colors follow lichess. Made by{" "}
         <a href="https://github.com/bling05">Branton Ling</a>; source on{" "}
         <a href="https://github.com/bling05/Turing-Complete-Chess">GitHub</a>.
       </p>
