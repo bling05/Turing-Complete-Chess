@@ -35,6 +35,8 @@ type Props = {
   center?: Square;
   scale?: number;
   zoomSlider?: boolean;
+  // Called when the person pans or zooms.
+  onCamera?: () => void;
   onSquareClick?: (square: Square) => void;
 };
 
@@ -447,6 +449,7 @@ export default function BoardView(props: Props) {
       const last = pointers.get(e.pointerId);
       if (!last) return;
       lastTouched.current = performance.now();
+      propsRef.current.onCamera?.();
       if (pointers.size === 2) {
         const other = [...pointers.values()].find((p) => p !== last)!;
         const before = Math.hypot(last.x - other.x, last.y - other.y);
@@ -475,6 +478,7 @@ export default function BoardView(props: Props) {
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       lastTouched.current = performance.now();
+      propsRef.current.onCamera?.();
       zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015));
     };
 
@@ -502,6 +506,7 @@ export default function BoardView(props: Props) {
   const onSlide = (value: number) => {
     camera.current.scale = sliderScale(value);
     lastTouched.current = performance.now();
+    propsRef.current.onCamera?.();
     redraw.current();
   };
 

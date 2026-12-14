@@ -284,6 +284,8 @@ export default function Viewer({
   }, [layers.step, view, pc, line, sourceLines, program]);
 
   // The trail so far and every piece but the parked White king.
+  // Once the person pans or zooms, the view stays where they put it until Fit.
+  const [userCamera, setUserCamera] = useState(false);
   const graphBounds = () => {
     const b = boundsUpTo(ply);
     for (const { x, y } of board.pieces("w").filter((p) => p.piece.kind === "r")) {
@@ -296,6 +298,7 @@ export default function Viewer({
   };
   const fitAll = () => {
     setFollowing(false);
+    setUserCamera(false);
     setFit({ ...(machineRun ? machineBounds(machineRun) : graphBounds()), key: performance.now() });
   };
 
@@ -306,7 +309,7 @@ export default function Viewer({
 
   const parts = machineRun && machineParts(machineRun, board, ply, { parts: shown("parts"), rays: shown("rays"), pc });
 
-  const autoBounds = autoFit ? boundsUpTo(ply) : undefined;
+  const autoBounds = autoFit && !userCamera ? boundsUpTo(ply) : undefined;
   const autoFitView = autoBounds && {
     minX: autoBounds.minX,
     minY: autoBounds.minY,
@@ -350,6 +353,7 @@ export default function Viewer({
           highlights={highlights}
           follow={(compact ? !machineRun && (playing || atEnd) : following) && !autoFit ? board.kings.b : undefined}
           fit={autoFitView ?? fit}
+          onCamera={() => setUserCamera(true)}
           flashUntil={endedAt && !stalemate ? endedAt + FLASH_MS : 0}
           scale={scale ?? (compact ? 10 : 24)}
           zoomSlider={!compact}
