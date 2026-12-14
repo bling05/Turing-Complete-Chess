@@ -15,7 +15,9 @@ export type Stmt =
   | { kind: "if"; cond: Expr; body: Stmt[]; orelse: Stmt[]; line: number }
   | { kind: "for"; name: string; count: Expr; body: Stmt[]; line: number }
   | { kind: "plot"; names: string[]; line: number }
-  | { kind: "pass"; line: number };
+  | { kind: "pass"; line: number }
+  // checkmate() or stalemate(): ends the program with that result.
+  | { kind: "end"; stalemate: boolean; line: number };
 
 // Adding 0 turns -0 into 0.
 export function applyArith(op: ArithOp, a: number, b: number): number {

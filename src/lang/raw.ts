@@ -8,9 +8,10 @@ const ARGS: Record<string, string[]> = {
   jneg: ["register", "label"],
   jmp: ["label"],
   halt: [],
+  stalemate: [],
 };
 const NAME = /^[A-Za-z_][\w']*$/;
-const RAW_LINE = /^([\w']+:\s*)?(inc|dec|jz|jneg|jmp|halt|plot)(\s+[\w']+)*$/i;
+const RAW_LINE = /^([\w']+:\s*)?(inc|dec|jz|jneg|jmp|halt|stalemate|plot)(\s+[\w']+)*$/i;
 
 const code = (text: string) => text.replace(/#.*/, "").trim();
 
@@ -21,7 +22,7 @@ export function isRaw(source: string): boolean {
 }
 
 // Reads counter-machine code like the Playground's raw listing:
-// INC a, DEC a, JZ a L7, JNEG a L7, JMP L0, HALT, and labels like "L7:".
+// INC a, DEC a, JZ a L7, JNEG a L7, JMP L0, HALT, STALEMATE, and labels like "L7:".
 // PLOT a b picks the king's registers.
 export function parseRaw(source: string): Program {
   const labels = new Map<string, number>();
@@ -50,7 +51,7 @@ export function parseRaw(source: string): Program {
       continue;
     }
     const expected = ARGS[op];
-    if (!expected) throw new LangError(line, `"${word}" isn't an instruction; use INC, DEC, JZ, JNEG, JMP or HALT`);
+    if (!expected) throw new LangError(line, `"${word}" isn't an instruction; use INC, DEC, JZ, JNEG, JMP, HALT or STALEMATE`);
     if (args.length !== expected.length) {
       const example = [op.toUpperCase(), ...expected.map((kind) => (kind === "register" ? "a" : "L0"))].join(" ");
       throw new LangError(line, `${op.toUpperCase()} needs ${expected.length ? "a " + expected.join(" and a ") : "nothing after it"}, like ${example}`);
@@ -65,7 +66,7 @@ export function parseRaw(source: string): Program {
     return pos;
   };
   const instrs: Instr[] = pending.map(({ op, args, line }) => {
-    if (op !== "jmp" && op !== "halt" && !vars.includes(args[0])) vars.push(args[0]);
+    if (ARGS[op][0] === "register" && !vars.includes(args[0])) vars.push(args[0]);
     switch (op) {
       case "inc":
       case "dec":
@@ -75,6 +76,8 @@ export function parseRaw(source: string): Program {
         return { op, reg: args[0], target: target(args[1], line), line };
       case "jmp":
         return { op: "jmp", target: target(args[0], line), line };
+      case "stalemate":
+        return { op: "halt", stalemate: true, line };
       default:
         return { op: "halt", line };
     }

@@ -237,3 +237,17 @@ describe("unsigned code for the machine view", () => {
     expect(program.instrs.some((i) => i.operation !== undefined && program.operations![i.operation].label === "add b into a")).toBe(true);
   });
 });
+
+describe("endings", () => {
+  it("stops at checkmate() or stalemate()", () => {
+    const source = "n = 4\nwhile n > 0:\n    n -= 1\n    if n == 2:\n        stalemate()\nn = 9";
+    const state = run(compile(source));
+    expect(state.halted).toBe(true);
+    expect(state.stalemate).toBe(true);
+    expect(state.regs.n).toBe(2);
+    expect(interpret(source)).toEqual({ n: 2 });
+    expect(run(compile("x = 1\ncheckmate()\nx = 2")).stalemate).toBeFalsy();
+    expect(formatProgram(compile(source)).some((line) => line.includes("STALEMATE"))).toBe(true);
+    expect(run(parseRaw("INC a\nSTALEMATE")).stalemate).toBe(true);
+  });
+});

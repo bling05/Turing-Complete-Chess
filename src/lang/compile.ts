@@ -8,7 +8,7 @@ type Draft = (
   | { op: "inc" | "dec"; reg: string }
   | { op: "jz" | "jneg"; reg: string; target: Label }
   | { op: "jmp"; target: Label }
-  | { op: "halt" }
+  | { op: "halt"; stalemate?: boolean }
 ) & { line: number; operation?: number };
 type Outcome = "lt" | "eq" | "gt";
 
@@ -521,6 +521,8 @@ export function compile(source: string, { shadows = true, unsigned = false }: Co
         if (plot) throw new LangError(line, `plot can only be used once (it's already on line ${plot.line})`);
         plot = stmt;
         return;
+      case "end":
+        return emit({ op: "halt", stalemate: stmt.stalemate || undefined, line });
       case "pass":
         return;
     }

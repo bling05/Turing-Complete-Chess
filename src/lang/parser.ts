@@ -1,7 +1,7 @@
 import type { CompareOp, Expr, Stmt } from "./ast";
 import { LangError, tokenize, type Token } from "./lexer";
 
-const KEYWORDS = new Set(["and", "or", "not", "if", "elif", "else", "while", "for", "in", "range", "plot", "pass", "True", "False"]);
+const KEYWORDS = new Set(["and", "or", "not", "if", "elif", "else", "while", "for", "in", "range", "plot", "pass", "checkmate", "stalemate", "True", "False"]);
 const UNSUPPORTED: Record<string, string> = {
   print: "print isn't needed: the variables panel shows every value as it changes",
   def: "functions aren't supported",
@@ -124,6 +124,12 @@ export function parse(source: string): Stmt[] {
     if (token.value === "pass") {
       next();
       return { kind: "pass", line };
+    }
+    if (token.value === "checkmate" || token.value === "stalemate") {
+      next();
+      expectOp("(");
+      expectOp(")");
+      return { kind: "end", stalemate: token.value === "stalemate", line };
     }
     if (token.value === "plot") {
       next();

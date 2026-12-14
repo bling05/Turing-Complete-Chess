@@ -32,6 +32,7 @@ type Props = {
   flashUntil?: number;
   center?: Square;
   scale?: number;
+  zoomSlider?: boolean;
   onSquareClick?: (square: Square) => void;
 };
 
@@ -45,6 +46,10 @@ const MAX_DRAWN_SQUARES = 250_000;
 const CLICK_SLOP = 6;
 const FOLLOW_PAUSE_MS = 3000;
 const TICK_GAP = 56;
+
+// The zoom slider's position, 0 to 1000, for a scale.
+const sliderValue = (scale: number) => (1000 * Math.log(scale / MIN_SCALE)) / Math.log(MAX_SCALE / MIN_SCALE);
+const sliderScale = (value: number) => MIN_SCALE * (MAX_SCALE / MIN_SCALE) ** (value / 1000);
 
 // The smallest of 1, 2, 5, 10, 20, 50… units that keeps ticks `gap` pixels apart.
 function tickStep(pixelsPerUnit: number, gap: number) {
@@ -60,6 +65,7 @@ function gridColor(value: number, squareAlpha: number) {
 
 export default function BoardView(props: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const sliderRef = useRef<HTMLInputElement>(null);
   const propsRef = useRef(props);
   const camera = useRef({ x: props.center?.x ?? 0.5, y: props.center?.y ?? 0.5, scale: props.scale ?? 48 });
   const redraw = useRef(() => {});
@@ -75,7 +81,7 @@ export default function BoardView(props: Props) {
       const { minX, maxX, minY, maxY } = props.fit;
       camera.current.x = (minX + maxX + 1) / 2;
       camera.current.y = (minY + maxY + 1) / 2;
-      const scale = Math.min((width - 64) / (maxX - minX + 1), (height - 96) / (maxY - minY + 1));
+      const scale = Math.min((width - 24) / (maxX - minX + 1), (height - 24) / (maxY - minY + 1));
       camera.current.scale = Math.min(Math.max(scale, MIN_SCALE), 48);
       lastTouched.current = performance.now();
     }
@@ -111,6 +117,7 @@ export default function BoardView(props: Props) {
       }
 
       const { x: cx, y: cy, scale: s } = cam;
+      if (sliderRef.current) sliderRef.current.value = String(sliderValue(s));
       const screenX = (x: number) => (x - cx) * s + width / 2;
       const screenY = (y: number) => height / 2 - (y + 1 - cy) * s;
       const minX = Math.floor(cx - width / 2 / s);
@@ -469,5 +476,27 @@ export default function BoardView(props: Props) {
     };
   }, []);
 
-  return <canvas ref={canvasRef} className="board" />;
+  const onSlide = (value: number) => {
+    camera.current.scale = sliderScale(value);
+    lastTouched.current = performance.now();
+    redraw.current();
+  };
+
+  return (
+    <>
+      <canvas ref={canvasRef} className="board" />
+      {props.zoomSlider !== false && (
+        <input
+          ref={sliderRef}
+          className="zoom"
+          type="range"
+          min={0}
+          max={1000}
+          defaultValue={sliderValue(camera.current.scale)}
+          onChange={(e) => onSlide(Number(e.target.value))}
+          aria-label="Zoom"
+        />
+      )}
+    </>
+  );
 }

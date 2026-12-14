@@ -150,6 +150,13 @@ export class Stage {
     if (this.verify && status(this.board, "b") !== "checkmate") throw new Error("expected checkmate");
   }
 
+  // The right-hand rook steps in to cover the king's only square without checking it.
+  stalemate() {
+    this.kingOn("left");
+    this.white(this.at([2, -4]), this.at([1, -4]));
+    if (this.verify && status(this.board, "b") !== "stalemate") throw new Error("expected stalemate");
+  }
+
   private tidy(direction: Step) {
     let plan = tidyPlans.get(direction);
     if (!plan) {

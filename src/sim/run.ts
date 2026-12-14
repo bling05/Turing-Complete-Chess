@@ -55,7 +55,10 @@ export class Run {
       else if (axis === 1) this.stage.step(up ? "up" : "down");
       else this.stage.moveKnight(this.lanes.get(reg)!, before, this.machine.regs[reg]);
     }
-    if (this.machine.halted) this.stage.checkmate();
+    if (this.machine.halted) {
+      if (this.machine.stalemate) this.stage.stalemate();
+      else this.stage.checkmate();
+    }
     this.moveCounts.push(this.stage.moves.length);
   }
 

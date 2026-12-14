@@ -70,6 +70,13 @@ describe("programs on the board", () => {
     }
   });
 
+  it("ends in stalemate when the program says so", () => {
+    for (const [n, ending] of [[9, "checkmate"], [10, "stalemate"]] as const) {
+      const { run } = play(`n = ${n}\nwhile n >= 3:\n    n -= 3\nif n == 0:\n    checkmate()\nelse:\n    stalemate()`, true);
+      expect(status(run.stage.board, "b")).toBe(ending);
+    }
+  });
+
   it("catches a broken position", () => {
     const stage = new Stage(0, true);
     stage.board.set(-4, -1, undefined);

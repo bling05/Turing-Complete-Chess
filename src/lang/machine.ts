@@ -2,7 +2,7 @@ export type Instr = (
   | { op: "inc" | "dec"; reg: string }
   | { op: "jz" | "jneg"; reg: string; target: number }
   | { op: "jmp"; target: number }
-  | { op: "halt" }
+  | { op: "halt"; stalemate?: boolean }
 ) & { line: number; operation?: number };
 
 // A named piece of work, like "add b into a", and the registers it touches.
@@ -23,6 +23,8 @@ export type MachineState = {
   regs: Record<string, number>;
   steps: number;
   halted: boolean;
+  // The program ended with stalemate() rather than checkmate.
+  stalemate?: boolean;
 };
 
 export function initialState(program: Program): MachineState {
@@ -55,6 +57,7 @@ export function step(program: Program, state: MachineState) {
       break;
     case "halt":
       state.halted = true;
+      state.stalemate = instr.stalemate;
       break;
   }
   if (state.pc >= program.instrs.length) state.halted = true;
@@ -71,7 +74,8 @@ export function formatProgram(program: Program): string[] {
   return program.instrs.map((instr, index) => {
     const label = targets.has(index) ? `L${index}:` : "";
     const target = "target" in instr ? `L${instr.target}` : "";
-    const body = [instr.op.toUpperCase(), "reg" in instr ? instr.reg : "", target].filter(Boolean).join(" ");
+    const name = instr.op === "halt" && instr.stalemate ? "STALEMATE" : instr.op.toUpperCase();
+    const body = [name, "reg" in instr ? instr.reg : "", target].filter(Boolean).join(" ");
     return `${label.padEnd(7)}${body}`;
   });
 }

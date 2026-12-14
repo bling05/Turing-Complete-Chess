@@ -28,11 +28,21 @@ function gadgetAt(gadgets: GadgetRecord[], ply: number): GadgetRecord | undefine
   return gadgets[low - 1];
 }
 
-// The stations, up to a little above the highest queen.
-export function machineBounds(run: MachineRun, board: Board, minHeight = 16): Bounds {
-  const last = stationX(run.order.length - 1);
-  const queens = run.order.map((_, station) => towerValue(board, station) + 3);
-  return { minX: -7, maxX: last + 3, minY: WALKER_ROW - 3, maxY: Math.max(...queens, minHeight) + 3 };
+// A register's value: its upward tower minus its downward one.
+export function registerValue(run: MachineRun, board: Board, reg: string): number {
+  const down = run.negativeStation(reg);
+  return towerValue(board, run.station(reg)!) - (down === undefined ? 0 : towerValue(board, down));
+}
+
+// Every gadget: the fences, all the towers and the halt queen.
+export function machineBounds(run: MachineRun): Bounds {
+  const top = Math.max(...run.stage.highest.map(tubeTop));
+  return { minX: FENCE_X - 1, maxX: stationX(run.stations.length) + 9, minY: WALKER_ROW - 4, maxY: top + 1 };
+}
+
+// A first look: the towers, up to a little above where the queens start.
+export function machineStart(run: MachineRun): Bounds {
+  return { minX: -7, maxX: stationX(run.stations.length - 1) + 3, minY: WALKER_ROW - 3, maxY: 19 };
 }
 
 type Options = { parts: boolean; rays: boolean; pc?: number };
@@ -56,7 +66,7 @@ export function machineParts(run: MachineRun, board: Board, ply: number, { parts
   const operations = run.program.operations ?? [];
   const opIndex = pc === undefined ? undefined : run.program.instrs[pc]?.operation;
   const span = (regs: string[], margin: number, label: string, color: string): Outline | undefined => {
-    const stations = regs.map((reg) => run.station(reg)).filter((s) => s !== undefined);
+    const stations = regs.flatMap((reg) => [run.station(reg), run.negativeStation(reg)]).filter((s) => s !== undefined);
     if (stations.length === 0) return undefined;
     const low = Math.min(...stations);
     const high = Math.max(...stations);
@@ -72,15 +82,19 @@ export function machineParts(run: MachineRun, board: Board, ply: number, { parts
     if (inner) outlines.push({ ...inner, bold: true });
   }
 
-  run.order.forEach((reg, station) => {
+  const values = new Map(run.order.map((reg) => [reg, registerValue(run, board, reg)]));
+  run.stations.forEach(({ reg, negative }, station) => {
     const k = stationX(station);
     const active = gadget?.station === station;
+    const value = values.get(reg)!;
+    const name = displayName(reg);
+    const shows = negative ? value < 0 : value >= 0 || run.negativeStation(reg) === undefined;
     outlines.push({
       minX: k - 5,
       maxX: k + 1,
       minY: 2,
       maxY: tops[station],
-      label: `${displayName(reg)} = ${towerValue(board, station).toLocaleString("en-US")}`,
+      label: shows ? `${name} = ${value.toLocaleString("en-US")}` : `${name} ${negative ? "< 0" : "≥ 0"}`,
       color: active && gadget?.kind === "step" ? ACTIVE : PART,
       glow: active && gadget?.kind === "step",
       labelAt: "inside",
@@ -90,7 +104,7 @@ export function machineParts(run: MachineRun, board: Board, ply: number, { parts
       maxX: k + 1,
       minY: 3,
       maxY: 4,
-      label: active && gadget?.kind === "test" ? "zero test" : undefined,
+      label: active && gadget?.kind === "test" ? (negative ? "below zero?" : "zero test") : undefined,
       color: active && gadget?.kind === "test" ? ACTIVE : "rgba(40, 38, 35, 0.3)",
       glow: active && gadget?.kind === "test",
       labelAt: "top",
@@ -102,7 +116,7 @@ export function machineParts(run: MachineRun, board: Board, ply: number, { parts
   if (walkers.length === 2) {
     outlines.push({ minX: walkers[0], maxX: walkers[1], minY: WALKER_ROW, maxY: 0, label: "carriage", color: walking ? ACTIVE : PART, glow: walking });
   }
-  const last = stationX(run.order.length - 1);
+  const last = stationX(run.stations.length - 1);
   outlines.push({ minX: -6, maxX: last + 3, minY: 0, maxY: 0, color: "rgba(40, 38, 35, 0.35)" });
   outlines.push({ minX: FENCE_X, maxX: FENCE_X, minY: -1, maxY: 1, label: "fences", color: PART });
   const halt = board.occupied("row", WALKER_ROW).find((x) => board.get(x, WALKER_ROW)?.kind === "q");

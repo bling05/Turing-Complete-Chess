@@ -34,21 +34,26 @@ export class MachineStage {
   readonly values: number[];
   // Left square of the pocket the king rests in. Walkers stand at pocket − 1 and pocket + 2.
   pocket = 0;
+  // Moves played, which a dry run counts without a board.
+  plies = 0;
+  private kingX = 0;
   private haltQueen: Square;
 
   constructor(
     readonly highest: number[],
     private verify = false,
+    private dry = false,
   ) {
     const b = this.board;
     this.values = highest.map(() => 0);
+    this.haltQueen = { x: stationX(highest.length) + 8, y: WALKER_ROW };
+    if (dry) return;
     b.set(FENCE_X, 1, W("r"));
     b.set(FENCE_X, -1, W("r"));
     b.set(WHITE_KING.x, WHITE_KING.y, W("k"));
     b.set(-1, WALKER_ROW, W("r"));
     b.set(2, WALKER_ROW, W("r"));
     b.set(0, 0, { color: "b", kind: "k" });
-    this.haltQueen = { x: stationX(highest.length) + 8, y: WALKER_ROW };
     b.set(this.haltQueen.x, this.haltQueen.y, W("q"));
     highest.forEach((high, station) => {
       const at = (dx: number, dy: number, piece: Piece) => b.set(stationX(station) + dx, dy, piece);
@@ -70,6 +75,8 @@ export class MachineStage {
   private walker = (x: number): Square => ({ x, y: WALKER_ROW });
 
   private white(from: Square, to: Square) {
+    this.plies++;
+    if (this.dry) return;
     const move = { from, to };
     if (this.verify && !isLegal(this.board, move)) throw new Error(`illegal White move ${JSON.stringify(move)}`);
     this.board.move(move);
@@ -77,6 +84,9 @@ export class MachineStage {
   }
 
   private black(x: number) {
+    this.plies++;
+    this.kingX = x;
+    if (this.dry) return;
     const from = this.board.kings.b!;
     const to = this.corridor(x);
     if (this.verify) {
@@ -96,11 +106,11 @@ export class MachineStage {
   }
 
   private begin(kind: Gadget, station?: number) {
-    this.gadgets.push({ kind, station, start: this.moves.length });
+    if (!this.dry) this.gadgets.push({ kind, station, start: this.plies });
   }
 
   private get king() {
-    return this.board.kings.b!.x;
+    return this.kingX;
   }
 
   private otherPocketSquare() {
@@ -109,7 +119,7 @@ export class MachineStage {
 
   // White makes a harmless king move, and Black swaps pocket squares.
   private tempo() {
-    const king = this.board.kings.w!;
+    const king = this.dry ? WHITE_KING : this.board.kings.w!;
     this.white(king, same(king, WHITE_KING) ? { x: king.x, y: king.y - 1 } : WHITE_KING);
     this.black(this.otherPocketSquare());
   }
@@ -187,6 +197,14 @@ export class MachineStage {
     this.play(this.haltQueen, this.walker(p + 6), p + 1);
     this.white(this.walker(p + 6), this.corridor(p + 6));
     if (this.verify && status(this.board, "b") !== "checkmate") throw new Error("expected checkmate");
+  }
+
+  // The front walker steps in to cover the king's only square without checking it.
+  stalemate() {
+    this.kingOn("left");
+    this.begin("halt");
+    this.white(this.walker(this.pocket + 2), this.walker(this.pocket + 1));
+    if (this.verify && status(this.board, "b") !== "stalemate") throw new Error("expected stalemate");
   }
 
   // Where the queen of each station stands, for drawing.

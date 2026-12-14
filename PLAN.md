@@ -341,7 +341,13 @@ Why the zero test is honest: White's three moves are the same whatever the value
 - **0 and up only:** the station handles values 0 and up. The machine view compiles with the older "stop at 0" arithmetic. That's `subtract`, `divide`, `branch` and the `for` loop from `git show ba04d97^:src/lang/compile.ts`, kept behind an `unsigned` option, with a saturating `dec` in the machine when `program.unsigned` is set. So it has no `jneg`.
 - **When it's offered:** the view is available only when the unsigned run and the normal run end with the same user variables, and the run fits the move limit. Today that's addition, doubling, divisible by 3, GCD and golden ratio. The circle needs real negatives, and square root and π are too long, so those stay Graph only.
 
-Measured plies with stations 8 apart: addition 531, divisible by 3 39k, doubling 66k, GCD 351k, golden ratio 2.18M. Square root (8.3M) and π (10M) are over the 3M limit.
+Measured plies with stations 8 apart, after arranging towers so registers used together sit close: addition 531, divisible by 3 23k, doubling 28k, GCD 246k, golden ratio 939k, circle 2.6M. Square root (5.2M) and π (6.1M) are over the 3M limit.
+
+**Added after milestone 11:**
+
+- **Negative numbers:** a register that goes below zero gets a second, downward tower beside its first. Value = up − down, and at most one queen is off its dock. "Is it zero?" tests the up tower, then the down one. "Is it below zero?" tests the down tower. The unsigned compile is still used when it gives the same answers, since it's shorter.
+- **Tower order:** pairwise swaps minimise the king's total walk, weighted by how often the program goes from one register to another.
+- **Stalemate ending:** `stalemate()` and `checkmate()` end a program. The machine's front walker steps to pocket + 1; the graph prison's rook at (2, −4) steps to (1, −4). Divisible by 3 uses it to answer yes or no.
 
 ### Labelled parts and operations
 

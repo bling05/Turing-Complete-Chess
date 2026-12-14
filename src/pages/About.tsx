@@ -33,7 +33,10 @@ export default function About() {
         Otherwise her line covers its left, so it must step right.
       </p>
       <p>White plays the same three moves either way, so the position decides which way the program goes.</p>
-      <p>It only uses numbers 0 and up, so it's offered for programs that never go below zero and aren't too long.</p>
+      <p>A variable that goes below zero gets a second tower that counts down.</p>
+      <p>Checking for "below zero" works like the zero test, on that second tower.</p>
+      <p>The towers are arranged so variables used together sit close, which keeps the king's walks short.</p>
+      <p>It's offered for programs that aren't too long to play.</p>
 
       <h2>The honest version</h2>
       <p>
@@ -47,6 +50,9 @@ export default function About() {
         <code>while</code>, <code>if</code>, <code>for i in range(n)</code>, and arithmetic. Numbers can be negative.
         Division only works by a fixed number, like <code>n // 2</code>. Use <code>plot(x, y)</code> to choose which two variables the
         king draws.
+      </p>
+      <p>
+        A program normally ends in checkmate. Use <code>stalemate()</code> to end it in stalemate instead, so the game itself can answer yes or no.
       </p>
 
       <h2>Credits</h2>

@@ -30,7 +30,7 @@ export function interpret(source: string, maxSteps = 1_000_000): Record<string, 
     }
   }
 
-  function run(stmts: Stmt[]) {
+  function run(stmts: Stmt[]): boolean {
     for (const stmt of stmts) {
       if (++steps > maxSteps) throw new Error("step limit reached");
       switch (stmt.kind) {
@@ -42,22 +42,25 @@ export function interpret(source: string, maxSteps = 1_000_000): Record<string, 
           break;
         }
         case "while":
-          while (value(stmt.cond) !== 0) run(stmt.body);
+          while (value(stmt.cond) !== 0) if (run(stmt.body)) return true;
           break;
         case "if":
-          run(value(stmt.cond) !== 0 ? stmt.body : stmt.orelse);
+          if (run(value(stmt.cond) !== 0 ? stmt.body : stmt.orelse)) return true;
           break;
+        case "end":
+          return true;
         case "for": {
           const count = value(stmt.count);
           vars[stmt.name] = 0;
           for (let i = 0; i < count; i++) {
             vars[stmt.name] = i;
-            run(stmt.body);
+            if (run(stmt.body)) return true;
           }
           break;
         }
       }
     }
+    return false;
   }
 
   run(parse(source));

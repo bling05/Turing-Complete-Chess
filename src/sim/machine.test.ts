@@ -62,17 +62,23 @@ function playMachine(source: string) {
 
 function checkEnd(run: MachineRun) {
   for (const reg of run.order) {
-    const station = run.station(reg)!;
-    const queen = run.stage.queenSquare(station, run.machine.regs[reg]);
-    expect(run.stage.board.get(queen.x, queen.y)).toEqual({ color: "w", kind: "q" });
+    const value = run.machine.regs[reg];
+    const down = run.negativeStation(reg);
+    const queens: [number, number][] = [[run.station(reg)!, Math.max(value, 0)]];
+    if (down !== undefined) queens.push([down, Math.max(-value, 0)]);
+    else expect(value).toBeGreaterThanOrEqual(0);
+    for (const [station, height] of queens) {
+      const queen = run.stage.queenSquare(station, height);
+      expect(run.stage.board.get(queen.x, queen.y)).toEqual({ color: "w", kind: "q" });
+    }
   }
-  expect(status(run.stage.board, "b")).toBe("checkmate");
+  expect(status(run.stage.board, "b")).toBe(run.machine.stalemate ? "stalemate" : "checkmate");
 }
 
 describe("programs on the machine", () => {
   it("is offered for the logic examples", () => {
     const offered = examples.filter((e) => machineProgram(e.source).program).map((e) => e.id);
-    expect(offered).toEqual(["addition", "doubling", "divisible-by-3", "golden-ratio", "gcd"]);
+    expect(offered).toEqual(["addition", "doubling", "divisible-by-3", "golden-ratio", "gcd", "circle"]);
     expect(examples.filter((e) => e.views.includes("machine")).map((e) => e.id)).toEqual(offered);
     for (const e of examples) expect(e.views).toContain(e.opens);
   });
@@ -83,6 +89,7 @@ describe("programs on the machine", () => {
       const run = playMachine(source);
       checkEnd(run);
       expect(run.stage.moves.length).toBe(machineProgram(source).plies);
+      expect(run.stage.plies).toBe(run.stage.moves.length);
     },
     120_000,
   );
@@ -95,6 +102,27 @@ describe("programs on the machine", () => {
       "a = 7\nb = 3\nc = a * b\nif c >= 21 and a != b:\n    c = c - a - b",
     ];
     for (const source of sources) checkEnd(playMachine(source));
+  });
+
+  it("uses downward towers for numbers below zero", () => {
+    const sources = [
+      "x = 2\ny = 1\nx -= 5\ny -= 3\nz = x * y\nx += z",
+      "x = 0\nk = -3\nwhile k < 0:\n    k += 1\n    x -= 1\nif x < -2:\n    x = 7",
+    ];
+    for (const source of sources) {
+      const run = playMachine(source);
+      expect(run.stations.some((s) => s.negative)).toBe(true);
+      expect(run.program.instrs.some((i) => i.op === "jneg")).toBe(true);
+      checkEnd(run);
+    }
+  });
+
+  it("ends in stalemate when the program says so", () => {
+    for (const [n, ending] of [[21, "checkmate"], [20, "stalemate"]] as const) {
+      const run = playMachine(`n = ${n}\nwhile n >= 3:\n    n -= 3\nif n == 0:\n    checkmate()\nelse:\n    stalemate()`);
+      expect(status(run.stage.board, "b")).toBe(ending);
+      checkEnd(run);
+    }
   });
 });
 

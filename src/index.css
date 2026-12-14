@@ -378,6 +378,23 @@ main.full {
   overflow: hidden;
 }
 
+.zoom {
+  position: absolute;
+  right: 0.6rem;
+  top: 50%;
+  height: 40%;
+  transform: translateY(-50%);
+  writing-mode: vertical-lr;
+  direction: rtl;
+  accent-color: var(--accent);
+  opacity: 0.75;
+}
+
+.zoom:hover,
+.zoom:focus {
+  opacity: 1;
+}
+
 .viewer.compact .viewer-board {
   height: min(55vh, 30rem);
 }

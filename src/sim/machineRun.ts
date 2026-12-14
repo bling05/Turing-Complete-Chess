@@ -1,121 +1,162 @@
 import { compile } from "../lang/compile";
 import { initialState, run, step, type MachineState, type Program } from "../lang/machine";
-import { MachineStage, stationX } from "./machineStage";
+import { MachineStage } from "./machineStage";
 
 const PROBE_STEPS = 5_000_000;
 export const MAX_MACHINE_PLIES = 3_000_000;
 
-type Survey = { order: string[]; highest: number[]; plies: number; halted: boolean; regs: Record<string, number> };
+// A tower for one register. A register that goes below zero has two: one
+// counts up from 0, the other counts down. At most one is off its dock.
+export type Station = { reg: string; negative: boolean };
+type Layout = { stations: Station[]; highest: number[] };
 
-// Runs the program once without the board: the registers in order of first
-// use, the highest value each reaches, and how many moves the board will take.
-function survey(program: Program): Survey {
-  const state = initialState(program);
-  const order: string[] = [];
-  const highest: number[] = [];
-  const station = new Map<string, number>();
-  const stationOf = (reg: string) => {
-    if (!station.has(reg)) {
-      station.set(reg, order.length);
-      order.push(reg);
-      highest.push(0);
+// Puts registers that are used one after another close together, since the
+// king walks between them. Swaps pairs while that shortens the total walk.
+function arrange(order: string[], trips: Map<string, number>): string[] {
+  const cost = (list: string[]) => {
+    let total = 0;
+    for (const [pair, count] of trips) {
+      const [a, b] = pair.split(" ");
+      total += count * Math.abs(list.indexOf(a) - list.indexOf(b));
     }
-    return station.get(reg)!;
+    return total;
   };
-
-  // A dry copy of the stage's bookkeeping: the pocket and which square the king is on.
-  let plies = 0;
-  let pocket = 0;
-  let left = true;
-  const side = (wantLeft: boolean) => {
-    if (left !== wantLeft) {
-      plies += 2;
-      left = wantLeft;
-    }
-  };
-  const walkTo = (target: number) => {
-    while (pocket !== target) {
-      side(pocket < target);
-      plies += 6;
-      pocket += pocket < target ? 2 : -2;
-      left = !left;
-    }
-  };
-
-  while (!state.halted && state.steps < PROBE_STEPS) {
-    const instr = program.instrs[state.pc];
-    if (instr.op === "inc" || instr.op === "dec" || instr.op === "jz") {
-      const s = stationOf(instr.reg);
-      const before = state.regs[instr.reg];
-      if (instr.op === "jz") {
-        walkTo(stationX(s));
-        side(true);
-        plies += 12;
-        if (before === 0) pocket -= 2;
-      } else {
-        step(program, state);
-        if (state.regs[instr.reg] !== before) {
-          walkTo(stationX(s));
-          plies += 2;
-          left = !left;
-          highest[s] = Math.max(highest[s], state.regs[instr.reg]);
+  let best = [...order];
+  let bestCost = cost(best);
+  for (let improved = true; improved; ) {
+    improved = false;
+    for (let i = 0; i < best.length; i++) {
+      for (let j = i + 1; j < best.length; j++) {
+        const trial = [...best];
+        [trial[i], trial[j]] = [trial[j], trial[i]];
+        const trialCost = cost(trial);
+        if (trialCost < bestCost) {
+          best = trial;
+          bestCost = trialCost;
+          improved = true;
         }
-        continue;
       }
     }
-    step(program, state);
   }
-  side(true);
-  plies += 3;
-  return { order, highest, plies, halted: state.halted, regs: state.regs };
+  return best;
+}
+
+// Runs the program once without the board: which registers it uses and in
+// what order, which ones go below zero, and how high each tower must be.
+function layout(program: Program): Layout & { halted: boolean } {
+  const state = initialState(program);
+  const order: string[] = [];
+  const high = new Map<string, number>();
+  const low = new Map<string, number>();
+  const trips = new Map<string, number>();
+  let last: string | undefined;
+  while (!state.halted && state.steps < PROBE_STEPS) {
+    const instr = program.instrs[state.pc];
+    step(program, state);
+    if (!("reg" in instr)) continue;
+    const reg = instr.reg;
+    if (!high.has(reg)) {
+      order.push(reg);
+      high.set(reg, 0);
+      low.set(reg, 0);
+    }
+    high.set(reg, Math.max(high.get(reg)!, state.regs[reg]));
+    low.set(reg, Math.min(low.get(reg)!, state.regs[reg]));
+    if (last !== undefined && last !== reg) {
+      const pair = last < reg ? `${last} ${reg}` : `${reg} ${last}`;
+      trips.set(pair, (trips.get(pair) ?? 0) + 1);
+    }
+    last = reg;
+  }
+  const stations: Station[] = [];
+  const highest: number[] = [];
+  for (const reg of arrange(order, trips)) {
+    stations.push({ reg, negative: false });
+    highest.push(high.get(reg)!);
+    if (low.get(reg)! < 0) {
+      stations.push({ reg, negative: true });
+      highest.push(-low.get(reg)!);
+    }
+  }
+  return { stations, highest, halted: state.halted };
 }
 
 // Runs a compiled program one instruction at a time on a MachineStage. Every
-// "is it zero?" is answered by the board, and the answer picks the branch.
+// "is it zero?" and "is it below zero?" is answered by the board, and the
+// answer picks the branch.
 export class MachineRun {
   readonly machine: MachineState;
   readonly stage: MachineStage;
-  readonly order: string[];
-  private stations = new Map<string, number>();
+  readonly stations: Station[];
+  private up = new Map<string, number>();
+  private down = new Map<string, number>();
   readonly moveCounts: number[] = [0];
 
   constructor(
     readonly program: Program,
     verify = false,
+    dry = false,
+    plan: Layout = layout(program),
   ) {
-    const { order, highest } = survey(program);
-    this.order = order;
-    order.forEach((reg, i) => this.stations.set(reg, i));
+    this.stations = plan.stations;
+    plan.stations.forEach(({ reg, negative }, i) => (negative ? this.down : this.up).set(reg, i));
     this.machine = initialState(program);
-    this.stage = new MachineStage(highest, verify);
+    this.stage = new MachineStage(plan.highest, verify, dry);
   }
 
   get done() {
     return this.machine.halted;
   }
 
+  // Registers in station order, each once.
+  get order() {
+    return [...this.up.keys()];
+  }
+
   station(reg: string) {
-    return this.stations.get(reg);
+    return this.up.get(reg);
+  }
+
+  negativeStation(reg: string) {
+    return this.down.get(reg);
+  }
+
+  private isZero(reg: string) {
+    if (!this.stage.test(this.up.get(reg)!)) return false;
+    const down = this.down.get(reg);
+    return down === undefined || this.stage.test(down);
+  }
+
+  // A register with no downward tower never goes below zero.
+  private isNegative(reg: string) {
+    const down = this.down.get(reg);
+    return down !== undefined && !this.stage.test(down);
   }
 
   next() {
     const { machine, program, stage } = this;
     if (machine.halted) return;
     const instr = program.instrs[machine.pc];
-    if (instr.op === "jz") {
-      const zero = stage.test(this.stations.get(instr.reg)!);
+    if (instr.op === "jz" || instr.op === "jneg") {
+      const yes = instr.op === "jz" ? this.isZero(instr.reg) : this.isNegative(instr.reg);
       machine.steps++;
-      machine.pc = zero ? instr.target : machine.pc + 1;
+      machine.pc = yes ? instr.target : machine.pc + 1;
       if (machine.pc >= program.instrs.length) machine.halted = true;
     } else {
       const before = "reg" in instr ? machine.regs[instr.reg] : 0;
       step(program, machine);
       if ("reg" in instr && machine.regs[instr.reg] !== before) {
-        stage.step(this.stations.get(instr.reg)!, machine.regs[instr.reg] > before ? 1 : -1);
+        const delta = machine.regs[instr.reg] > before ? 1 : -1;
+        const below = before < 0 || (before === 0 && delta < 0);
+        if (below) stage.step(this.down.get(instr.reg)!, delta > 0 ? -1 : 1);
+        else stage.step(this.up.get(instr.reg)!, delta);
       }
     }
-    if (machine.halted) stage.halt();
-    this.moveCounts.push(stage.moves.length);
+    if (machine.halted) {
+      if (machine.stalemate) stage.stalemate();
+      else stage.halt();
+    }
+    this.moveCounts.push(stage.plies);
   }
 
   runToEnd(maxSteps = 10_000_000) {
@@ -125,17 +166,26 @@ export class MachineRun {
 
 export type MachineCheck = { program?: Program; plies: number; reason?: string };
 
-// The machine view works with values 0 and up. It is offered when the
-// "stop at 0" version of the program ends with the same variables as the
-// normal one, and the run fits the move limit.
+// How many moves the board will take, counted without a board.
+function countPlies(program: Program, plan: Layout) {
+  const dry = new MachineRun(program, false, true, plan);
+  dry.runToEnd(PROBE_STEPS);
+  return dry.stage.plies;
+}
+
+// Uses the "stop at 0" version of the code when it gives the same answers,
+// since it needs no downward towers and runs shorter. Otherwise uses the
+// normal code. Offered when the run fits the move limit.
 export function machineProgram(source: string): MachineCheck {
   const signed = run(compile(source), PROBE_STEPS);
   if (!signed.halted) return { plies: 0, reason: "the program doesn't finish" };
-  const program = compile(source, { shadows: false, unsigned: true });
-  const result = survey(program);
-  if (!result.halted || program.vars.some((name) => result.regs[name] !== signed.regs[name])) {
-    return { plies: result.plies, reason: "it needs numbers below zero" };
-  }
-  if (result.plies > MAX_MACHINE_PLIES) return { plies: result.plies, reason: "the run is too long" };
-  return { program, plies: result.plies };
+  const unsigned = compile(source, { shadows: false, unsigned: true });
+  const result = run(unsigned, PROBE_STEPS);
+  const same = result.halted && result.stalemate === signed.stalemate && unsigned.vars.every((name) => result.regs[name] === signed.regs[name]);
+  const program = same ? unsigned : compile(source, { shadows: false });
+  const plan = layout(program);
+  if (!plan.halted) return { plies: 0, reason: "the program doesn't finish" };
+  const plies = countPlies(program, plan);
+  if (plies > MAX_MACHINE_PLIES) return { plies, reason: "the run is too long" };
+  return { program, plies };
 }

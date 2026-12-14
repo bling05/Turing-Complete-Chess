@@ -6,7 +6,7 @@ import { UNIT } from "../sim/stage";
 import { Timeline, type View } from "../sim/timeline";
 import BoardView, { type Bounds, type Guide, type Heat, type Highlight } from "./BoardView";
 import Confetti from "./Confetti";
-import { machineBounds, machineParts, towerValue } from "./machineParts";
+import { machineBounds, machineParts, machineStart, registerValue } from "./machineParts";
 
 const SPEEDS = [1, 4, 16, 64, 256, 1024, 4096, 16384, 65536];
 const FLASH_MS = 1600;
@@ -193,7 +193,8 @@ export default function Viewer({
   const values = atEnd ? timeline.values[timeline.values.length - 1] : timeline.values[Math.max(step - 1, 0)];
   const line = atEnd ? undefined : timeline.lines[step];
   const pc = atEnd ? undefined : timeline.pcs[step];
-  const checkmate = atEnd && timeline.run.done;
+  const finished = atEnd && timeline.run.done;
+  const stalemate = finished && timeline.run.machine.stalemate;
 
   useEffect(() => onLine?.(line), [line, onLine]);
 
@@ -266,10 +267,21 @@ export default function Viewer({
     return text || formatProgram(program)[pc]?.trim();
   }, [layers.step, view, pc, line, sourceLines, program]);
 
-  const fitToTrail = () => setFit({ ...(machineRun ? machineBounds(machineRun, board) : boundsUpTo(ply)), key: performance.now() });
+  // The trail so far and every piece on the board.
+  const graphBounds = () => {
+    const b = boundsUpTo(ply);
+    for (const { x, y } of board.pieces()) {
+      b.minX = Math.min(b.minX, x);
+      b.maxX = Math.max(b.maxX, x);
+      b.minY = Math.min(b.minY, y);
+      b.maxY = Math.max(b.maxY, y);
+    }
+    return b;
+  };
+  const fitAll = () => setFit({ ...(machineRun ? machineBounds(machineRun) : graphBounds()), key: performance.now() });
 
   useEffect(() => {
-    if (machineRun) setFit({ ...machineBounds(machineRun, machineRun.stage.board), key: performance.now() });
+    if (machineRun) setFit({ ...machineStart(machineRun), key: performance.now() });
   }, [machineRun]);
 
   const parts = machineRun && machineParts(machineRun, board, ply, { parts: shown("parts"), rays: shown("rays"), pc });
@@ -298,7 +310,7 @@ export default function Viewer({
     if (pc !== undefined) rawRef.current?.children[pc + 1]?.scrollIntoView({ block: "nearest" });
   }, [pc]);
 
-  const shaking = endedAt > 0 && now - endedAt < SHAKE_MS;
+  const shaking = endedAt > 0 && !stalemate && now - endedAt < SHAKE_MS;
 
   return (
     <div className={compact ? "viewer compact" : "viewer"}>
@@ -316,12 +328,13 @@ export default function Viewer({
           highlights={highlights}
           follow={(playing || atEnd) && !autoFit ? board.kings.b : undefined}
           fit={autoFitView ?? fit}
-          flashUntil={endedAt ? endedAt + FLASH_MS : 0}
+          flashUntil={endedAt && !stalemate ? endedAt + FLASH_MS : 0}
           scale={scale ?? (compact ? 10 : 24)}
+          zoomSlider={!compact}
         />
-        <Confetti burst={endedAt} />
+        <Confetti burst={stalemate ? 0 : endedAt} />
         {readout && view === "graph" && <div className="readout">{readout(namedValues)}</div>}
-        {checkmate && <div className="banner">Checkmate: the program finished</div>}
+        {finished && <div className="banner">{stalemate ? "Stalemate" : "Checkmate"}: the program finished</div>}
       </div>
 
       <div className="controls">
@@ -344,7 +357,7 @@ export default function Viewer({
             </option>
           ))}
         </select>
-        <button onClick={fitToTrail}>Fit</button>
+        <button onClick={fitAll}>Fit</button>
         {!compact && machine && (
           <div className="view-switch" role="group" aria-label="View">
             {(["graph", "machine"] as View[]).map((v) => (
@@ -413,7 +426,7 @@ export default function Viewer({
                         "king row ÷ " + UNIT
                       ) : station !== undefined ? (
                         <span className="gauge" title="queen's height in its tower">
-                          <span style={{ width: `${(100 * towerValue(board, station)) / Math.max(machineRun!.stage.highest[station], 1)}%` }} />
+                          <span style={{ width: `${(100 * Math.abs(registerValue(machineRun!, board, name))) / Math.max(peaks.current.values[i], 1)}%` }} />
                         </span>
                       ) : (
                         <span className="gauge" title="knight lane">
