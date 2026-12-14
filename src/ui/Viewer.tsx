@@ -92,6 +92,10 @@ type Props = {
   hoverLine?: number;
   // The lines of code behind the step under the pointer.
   onHoverLines?: (lines: number[]) => void;
+  // Called when the program starts from its first move, and when it has played right through.
+  onStart?: () => void;
+  onEnd?: (moves: number, stalemate: boolean) => void;
+  onClip?: () => void;
   // Changing this plays the program from the start.
   playKey?: number;
   // Changing this frames the new program even if the person moved the camera.
@@ -182,6 +186,9 @@ export default function Viewer({
   onLine,
   hoverLine,
   onHoverLines,
+  onStart,
+  onEnd,
+  onClip,
   playKey = 0,
   fitKey = 0,
 }: Props) {
@@ -225,6 +232,8 @@ export default function Viewer({
   const plyRef = useRef(0);
   // When the wait before the last move, or the move itself, is over.
   const lastMoveTimer = useRef(0);
+  // Nothing has been skipped since the first move.
+  const unbroken = useRef(true);
   const [slide, setSlide] = useState<Slide & { ply: number }>();
   // Slides the piece that moves between `ply` and the move before or after it.
   const slideTo = (ply: number, delta: 1 | -1, ms: number) => {
@@ -281,8 +290,15 @@ export default function Viewer({
     return () => timers.forEach(clearTimeout);
   }, [build, sound]);
 
+  const onStartRef = useRef(onStart);
+  const onEndRef = useRef(onEnd);
+  useEffect(() => {
+    onStartRef.current = onStart;
+    onEndRef.current = onEnd;
+  });
   useEffect(() => {
     plyRef.current = 0;
+    unbroken.current = true;
     setPly(0);
     setGenerated(0);
     setPlaying(autoplay);
@@ -292,10 +308,15 @@ export default function Viewer({
   useEffect(() => {
     if (!playKey) return;
     plyRef.current = 0;
+    unbroken.current = true;
     setPly(0);
     setEndedAt(0);
     setPlaying(true);
   }, [playKey]);
+
+  useEffect(() => {
+    if (playing && plyRef.current === 0) onStartRef.current?.();
+  }, [playing, playKey]);
 
   // Off-screen viewers stop generating and playing, so they don't slow the page.
   const rootRef = useRef<HTMLDivElement>(null);
@@ -331,7 +352,9 @@ export default function Viewer({
             if (time >= lastMoveTimer.current) {
               setPlaying(false);
               setEndedAt(performance.now());
+              if (unbroken.current) onEndRef.current?.(length, !!timeline.run.machine.stalemate);
               if (sound) playSound(soundAt(timeline, length));
+              return;
             }
           } else if (!lastMoveTimer.current) {
             lastMoveTimer.current = time + Math.max(LAST_HOLD_MS, 1000 / pace);
@@ -389,6 +412,7 @@ export default function Viewer({
     const next = Math.max(0, Math.min(target, timeline.moves.length));
     plyRef.current = next;
     lastMoveTimer.current = 0;
+    unbroken.current = next === 0;
     setPly(next);
   };
 
@@ -423,7 +447,9 @@ export default function Viewer({
       const blob = await recorder.current?.finish();
       recorder.current = undefined;
       setClip(undefined);
-      if (blob) download(blob, "turing-complete-chess");
+      if (!blob) return;
+      download(blob, "turing-complete-chess");
+      onClip?.();
     }, CLIP_ENDING_MS);
     return () => clearTimeout(timer);
   }, [clip, endedAt]);

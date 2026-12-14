@@ -1,6 +1,9 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { challenges } from "../challenges";
 import { examples } from "../examples";
 import type { View } from "../sim/timeline";
+import { atLeast, track, trackOnce } from "../track";
+import ChallengePanel from "../ui/ChallengePanel";
 import CodeEditor from "../ui/CodeEditor";
 import LanguageGuide from "../ui/LanguageGuide";
 import ExampleHelp from "../ui/ExampleHelp";
@@ -19,16 +22,21 @@ function decode(text: string): string {
 
 const VIEWS: View[] = ["graph", "machine"];
 const urlParams = () => new URLSearchParams(window.location.hash.split("?")[1]);
+const urlChallenge = () => challenges.find((c) => c.id === urlParams().get("challenge"));
 
 function startingView(): View {
   const params = urlParams();
   const view = VIEWS.find((v) => v === params.get("view"));
   if (view) return view;
+  const challenge = urlChallenge();
+  if (challenge) return challenge.view ?? "machine";
   return examples.find((e) => e.id === params.get("example"))?.opens ?? "machine";
 }
 
 function startingSource(): string {
   const params = urlParams();
+  const challenge = urlChallenge();
+  if (challenge) return challenge.starter;
   const code = params.get("code");
   if (code) {
     try {
@@ -42,6 +50,7 @@ function startingSource(): string {
 
 export default function Playground() {
   const [source, setSource] = useState(startingSource);
+  const [challenge, setChallenge] = useState(urlChallenge);
   const [runningLine, setRunningLine] = useState<number>();
   const [hoverLine, setHoverLine] = useState<number>();
   const [linkedLines, setLinkedLines] = useState<number[]>([]);
@@ -59,9 +68,22 @@ export default function Playground() {
 
   const onLine = useCallback((line: number | undefined) => setRunningLine(line), []);
 
+  useEffect(() => {
+    if (urlParams().has("code")) trackOnce("shared-link-opened");
+  }, []);
+
+  // Only which example it is gets counted, never anyone's code.
+  const name = examples.find((e) => e.source === built?.source)?.id ?? "own";
+  function onEnd(moves: number, stalemate: boolean) {
+    track(`end-${name}-${view}`);
+    track(stalemate ? "stalemate" : "checkmate");
+    if (name === "own") track(`end-own-at-least-${atLeast(moves)}-moves`);
+  }
+
   function onEdit(text: string) {
     // Loading an example also changes the editor.
     if (text === source) return;
+    trackOnce("edit");
     setSource(text);
     edit(text);
   }
@@ -71,6 +93,7 @@ export default function Playground() {
     if (!example) return;
     setSource(example.source);
     load(example.source, () => {
+      setChallenge(undefined);
       setView(example.opens);
       setExampleId(id);
       setFitKey((key) => key + 1);
@@ -80,6 +103,7 @@ export default function Playground() {
   async function share() {
     const url = `${window.location.origin}${window.location.pathname}#/playground?code=${encode(source)}&view=${view}`;
     await navigator.clipboard.writeText(url);
+    track("share");
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   }
@@ -87,6 +111,7 @@ export default function Playground() {
   return (
     <div className="playground">
       <div className="editor-pane">
+        {challenge && <ChallengePanel challenge={challenge} source={source} />}
         <div className="row">
           <button className="primary" onClick={() => run(source)}>
             Run
@@ -142,6 +167,9 @@ export default function Playground() {
             onLine={onLine}
             hoverLine={upToDate ? hoverLine : undefined}
             onHoverLines={setLinkedLines}
+            onStart={() => track(`run-${name}`)}
+            onEnd={onEnd}
+            onClip={() => track("clip")}
             playKey={playKey}
             fitKey={fitKey}
           />

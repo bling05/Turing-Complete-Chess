@@ -1,3 +1,5 @@
+import { tracking } from "../track";
+
 export default function About() {
   return (
     <section className="prose">
@@ -80,6 +82,13 @@ export default function About() {
           Matthew Bolan and Andreas Tsevas, <a href="https://arxiv.org/abs/2602.14277">Universality of Infinite Chess</a> (2026)
         </li>
       </ul>
+
+      {tracking && (
+        <>
+          <h2>Visitor counts</h2>
+          <p>The site counts visits and which features get used, without cookies and without collecting anyone's code.</p>
+        </>
+      )}
 
       <h2>Credits</h2>
       <p>

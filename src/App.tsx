@@ -1,13 +1,16 @@
 import { useEffect, useState } from "react";
 import About from "./pages/About";
+import Challenges from "./pages/Challenges";
 import Examples from "./pages/Examples";
 import Home from "./pages/Home";
 import Lab from "./pages/Lab";
 import Playground from "./pages/Playground";
+import { trackPage } from "./track";
 
 const PAGES: Record<string, () => React.ReactElement> = {
   "": Home,
   examples: Examples,
+  challenges: Challenges,
   playground: Playground,
   about: About,
   lab: Lab,
@@ -27,6 +30,8 @@ export default function App() {
   const hash = useHash();
   const route = hash.replace(/^#\/?/, "").split("?")[0];
   const Page = PAGES[route] ?? Home;
+  const name = route in PAGES ? route : "";
+  useEffect(() => trackPage(name), [name]);
 
   return (
     <>
@@ -37,6 +42,9 @@ export default function App() {
         <nav>
           <a href="#/examples" className={route === "examples" ? "active" : ""}>
             Examples
+          </a>
+          <a href="#/challenges" className={route === "challenges" ? "active" : ""}>
+            Challenges
           </a>
           <a href="#/playground" className={route === "playground" ? "active" : ""}>
             Playground

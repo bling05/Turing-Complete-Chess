@@ -880,3 +880,50 @@ main.full {
 progress {
   accent-color: var(--accent);
 }
+
+.challenge {
+  margin-bottom: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+  background: var(--surface);
+}
+
+.challenge h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.challenge p {
+  margin: 0.4rem 0;
+}
+
+.challenge summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.challenge-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.challenge-card h2 {
+  margin: 0;
+}
+
+.challenge-card h2 .good {
+  margin-left: 0.5rem;
+}
+
+.challenge-card .button {
+  margin-top: auto;
+}
+
+@media (max-width: 480px) {
+  nav {
+    gap: 0.75rem;
+    font-size: 0.9rem;
+  }
+}
