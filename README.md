@@ -6,6 +6,28 @@ Write a small program and watch a chess king run it on an infinite board, using 
 
 White's moves are scripted by the program, and every Black move is forced. When the program finishes, Black is checkmated.
 
+<p>
+  <img src="docs/six-queens.png" alt="The Machine view solving the six queens puzzle, with queen towers for each variable and a small board showing the queens" width="60%">
+  <img src="docs/dragon-curve.png" alt="The dragon curve drawn by the Black king's path" width="35%">
+</p>
+
+Left: queen towers solving the six queens puzzle, with the current guess on the small board. Right: the dragon curve, drawn by the Black king's path.
+
+## How it's Turing complete
+
+A counter machine has a few registers that hold whole numbers, and three instructions: add 1, take away 1, and jump if a register is zero. Marvin Minsky proved in 1961 that this is enough to compute anything a Turing machine can, as long as the numbers can grow without limit.
+
+This site builds a counter machine out of chess:
+
+1. Your program compiles to counter-machine code, which you can see with "Raw instructions".
+2. Each register is a distance on the board. In the Machine view it's a queen's height in a tower of pawns. In the Graph view the Black king's column and row hold two registers.
+3. Each instruction is a short sequence of moves in which Black always has exactly one legal move.
+4. The board has no edges, so a number can grow as large as it needs to.
+5. In the Machine view, the position answers every zero test: whether the queen is at the bottom of her tower decides which way the king is forced to step.
+6. When the program halts, two bishops deliver checkmate.
+
+White's moves are written by the compiler, not chosen by an engine. The claim is that the run is a game of legal moves in which every Black move is forced, and in the Machine view every branch is decided by the position. The tests check this for every move of every example.
+
 ## Features
 
 - Python-style code editor with whole numbers, including negatives
