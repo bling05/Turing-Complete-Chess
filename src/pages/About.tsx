@@ -42,7 +42,7 @@ export default function About() {
       <p>White reads the pieces above her and does what they say, using the same short rulebook for every program.</p>
       <p>The last step has no pawn under it, so she drops to the king's row and checkmates him from any distance.</p>
       <p>For stalemate(), the carriage closes so the king can't move.</p>
-      <p>Programs that are very big or use negative numbers show only the towers. They end with two bishops diving in from the right.</p>
+      <p>Programs that are very big or use negative numbers show only the towers. A queen waiting on the right drops in the same way to end them.</p>
       <p>It's offered for programs that aren't too long to play.</p>
 
       <h2>What is scripted and what is forced</h2>

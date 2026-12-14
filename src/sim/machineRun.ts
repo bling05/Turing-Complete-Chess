@@ -103,13 +103,13 @@ export class MachineRun {
     verify = false,
     dry = false,
     plan: Layout = layout(program),
-    withBishops = true,
+    withHalter = true,
   ) {
     this.stations = plan.stations;
     plan.stations.forEach(({ reg, negative }, i) => (negative ? this.down : this.up).set(reg, i));
     this.machine = initialState(program);
     this.targets = new Set(program.instrs.flatMap((i) => ("target" in i ? [i.target] : [])));
-    this.stage = new MachineStage(plan.highest, verify, dry, withBishops);
+    this.stage = new MachineStage(plan.highest, verify, dry, withHalter);
   }
 
   get done() {

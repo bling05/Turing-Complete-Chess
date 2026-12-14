@@ -311,7 +311,7 @@ Coordinates are relative to a station's corridor square K = (0, 0). Station r si
 | Shields | White pawns | (−3, 2), (−3, 3), (−4, 3), (−3, 5), (−5, 4) | Stop the dock queen's other lines. |
 | Shutter 1 | White knight | closed (−1, 3), open (1, 4) | Blocks the tower's downward line. |
 | Shutter 2 | White knight | closed (−2, 3), open (−4, 4) | Blocks the dock's diagonal line. |
-| Bishops | Two White bishops, on opposite colours | parked far right on row −4 | Deliver the final checkmate or stalemate. |
+| Halt queen | 1 White queen | one station past the last, on row 3 | Drops to row 0 to give checkmate. (Two bishops did this before section 14.) |
 | White king | — | parked far away | Makes waiting moves, as now. |
 
 Knights and pawns never attack the corridor from where they stand. That's why they're used for shutters, tubes and shields.
@@ -329,8 +329,8 @@ Every gadget below is played on the real engine in `src/sim/machine.test.ts`. Bl
 | Zero test (pocket {K, K+1}, king on K) | Shutter 1 opens, king → K+1. Shutter 2 opens, king → K (if the value is 0 this is a check from the dock queen). Back walker K−1 → K−3, king → **K−1 if zero, K+1 if not**. |
 | Zero test, tidy if zero | front walker K+2 → K, king → K−2; shutter 2 closes, king → K−1; shutter 1 closes, king → K−2. Pocket is now {K−2, K−1}. |
 | Zero test, tidy if not zero | shutter 1 closes, king → K; back walker K−3 → K−1, king → K+1; shutter 2 closes, king → K. Pocket {K, K+1}. |
-| Halt (king on P) | First bishop dives down-left to where its diagonal reaches P, checking; king → P+1. Second bishop does the same for P+1. The pocket squares are opposite colours, so each bishop covers one. Checkmate. |
-| Stalemate (king on P) | Only the second bishop dives, covering P+1 without check. |
+| Halt | The halt queen drops to row 0 and checks along it, covering both pocket squares. Checkmate from any distance. |
+| Stalemate (king on P) | The right walker steps P+2 → P+1, covering P+1 without check. |
 
 Why the zero test is honest: White's three moves are the same whatever the value. If the value is 0, the dock queen's diagonal hits K+1, so the king must go left. Otherwise the tower queen's column hits K−1, so the king must go right.
 
@@ -348,7 +348,7 @@ Measured plies with the chase walk, tower ordering and slides: addition 379, dou
 
 - **Negative numbers:** a register that goes below zero gets a second, downward tower beside its first. Value = up − down, and at most one queen is off its dock. "Is it zero?" tests the up tower, then the down one. "Is it below zero?" tests the down tower. The unsigned compile is still used when it gives the same answers, since it's shorter.
 - **Tower order:** pairwise swaps minimise the king's total walk, weighted by how often the program goes from one register to another.
-- **Stalemate ending:** `stalemate()` and `checkmate()` end a program. The machine's second bishop covers pocket + 1; the graph prison's rook at (2, −4) steps to (1, −4). Divisible by 3 uses it to answer yes or no.
+- **Stalemate ending:** `stalemate()` and `checkmate()` end a program. The machine's right walker steps in to cover pocket + 1; the graph prison's rook at (2, −4) steps to (1, −4). Divisible by 3 uses it to answer yes or no.
 
 ### Labelled parts and operations
 
@@ -467,7 +467,7 @@ The Machine view keeps the numbers on the board, but the instructions live in Wh
 
 - **Layout:** the Machine view's towers, then a shelf of pawns to the right with one room per instruction above it. A White queen on the shelf is the program counter: she stands under the instruction being run.
 - **An instruction** is a symbol, then a stack of pawns counting out the tower, then a stack for the number (an amount, or the room to go to). Queen on a pawn adds, pawn on a queen subtracts, a lone queen clears, a knight tests for 0, a bishop jumps and two bishops stalemate. Checkmate is a gap in the shelf with nothing above it.
-- **Endings:** at the gap the queen drops from row 3 to row 0 and mates along the empty corridor from any distance, in one move. For stalemate the carriage's right rook steps left, leaving the king unattacked with no move. No parked bishops are needed.
+- **Endings:** at the gap the queen drops from row 3 to row 0 and mates along the empty corridor from any distance, in one move. For stalemate the carriage's right rook steps left, leaving the king unattacked with no move. Boards without the steps end the same way, with a queen parked past the last tower.
 - **White reads the board.** `ProgramRun` looks at the pieces above the queen and at the queens' heights, never at the compiled code. Tests change pieces by hand and check that the answer changes: taking a pawn off the 15 in 15 × 8 gives 14 × 8.
 - **The king only walks for tests.** He waits in his pocket the rest of the time, so runs take less than half the moves of the towers alone.
 - **Why it's safe:** rows 1 and −1 stay empty, and the shelf blocks every line from the rooms down to the king's row.

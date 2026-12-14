@@ -1,5 +1,6 @@
+import type { Square } from "../chess/board";
 import { initialState, step, type MachineState, type Program } from "../lang/machine";
-import { Stage, UNIT } from "./stage";
+import { readLane, Stage, UNIT } from "./stage";
 
 const PROBE_STEPS = 5_000_000;
 
@@ -35,6 +36,13 @@ export class Run {
     const markers = [...program.vars, ...program.temps].filter((reg) => !program.plot.includes(reg));
     markers.forEach((reg, lane) => this.lanes.set(reg, lane));
     this.stage = new Stage(markers.length, verify, lowest(program));
+  }
+
+  // The variable a knight holds, and its value.
+  laneAt(square: Square) {
+    const { lane, value } = readLane(square, this.stage.anchor);
+    const reg = [...this.lanes].find(([, l]) => l === lane)?.[0];
+    return reg === undefined ? undefined : { reg, value };
   }
 
   get done() {

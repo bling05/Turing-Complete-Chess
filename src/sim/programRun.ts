@@ -208,8 +208,8 @@ export class ProgramRun extends MachineRun {
         machine.halted = true;
         machine.stalemate = card.kind === "stalemate";
         if (instr.op === "halt") machine.error = instr.error;
-        if (machine.stalemate) stage.close();
-        else stage.drop({ x: roomX(towers, room) + SYMBOL, y: RAIL_ROW });
+        if (machine.stalemate) stage.stalemate();
+        else stage.halt({ x: roomX(towers, room) + SYMBOL, y: RAIL_ROW });
       }
     }
     this.moveCounts.push(stage.plies);

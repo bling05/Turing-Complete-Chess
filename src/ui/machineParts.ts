@@ -69,10 +69,10 @@ function roomOutlines(run: ProgramRun, board: Board): Outline[] {
   ];
 }
 
-// Every gadget: the fences, all the towers and the bishops.
+// Every gadget: the fences, all the towers and the queen that ends the game.
 export function machineBounds(run: MachineRun): Bounds {
   const top = Math.max(...run.stage.highest.map(tubeTop));
-  const maxX = run instanceof ProgramRun ? roomX(run.stations.length, run.cards.length + 1) + 4 : stationX(run.stations.length) + 13;
+  const maxX = run instanceof ProgramRun ? roomX(run.stations.length, run.cards.length + 1) + 4 : stationX(run.stations.length) + 3;
   return { minX: FENCE_X - 1, maxX, minY: WALKER_ROW - 4, maxY: top + 1 };
 }
 
@@ -174,11 +174,10 @@ export function machineParts(run: MachineRun, board: Board, ply: number, { parts
   const last = stationX(run.stations.length - 1);
   outlines.push({ minX: -6, maxX: last + 3, minY: 0, maxY: 0, color: "rgba(40, 38, 35, 0.35)" });
   outlines.push({ minX: FENCE_X, maxX: FENCE_X, minY: -1, maxY: 1, label: "fences", color: PART });
-  const [first, second] = run.stage.bishops;
-  const parked = board.get(first.x, first.y)?.kind === "b" || board.get(second.x, second.y)?.kind === "b";
-  if (parked) {
+  if (!(run instanceof ProgramRun)) {
+    const { x, y } = run.stage.halter;
     const halting = gadget?.kind === "halt";
-    outlines.push({ minX: first.x - 4, maxX: second.x + 4, minY: first.y - 1, maxY: first.y, label: "halt", color: halting ? ACTIVE : PART, glow: halting });
+    outlines.push({ minX: x - 1, maxX: x + 1, minY: 0, maxY: y, label: "halt", color: halting ? ACTIVE : PART, glow: halting });
   }
   return { outlines, rays: lines };
 }

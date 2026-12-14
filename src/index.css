@@ -745,6 +745,22 @@ main.full {
   margin-top: 0;
 }
 
+.piece-role {
+  position: absolute;
+  padding: 0.5rem 0.65rem;
+  border-radius: 4px;
+  background: rgba(22, 21, 18, 0.94);
+  color: var(--bright);
+  font-size: 0.85rem;
+  line-height: 1.35;
+  pointer-events: none;
+}
+
+.piece-role strong {
+  display: block;
+  color: #f5c242;
+}
+
 .readout {
   position: absolute;
   left: 0.75rem;

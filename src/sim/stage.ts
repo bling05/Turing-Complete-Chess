@@ -31,6 +31,13 @@ export function laneSquare(lane: number, value: number, anchor: Square = { x: 0,
   return { x: x + 2 + ((1 - value) % 2), y: anchor.y - 11 + 2 * value };
 }
 
+// The lane a knight's square is in, and the value it stands for.
+export function readLane({ x, y }: Square, anchor: Square) {
+  const lane = Math.ceil((anchor.x - 12 - x) / 4);
+  const negative = x - (anchor.x - 12 - 4 * lane) >= 2;
+  return { lane, value: negative ? (y - anchor.y + 11) / 2 : (anchor.y - 12 - y) / 2 };
+}
+
 export type Step = "right" | "left" | "up" | "down";
 type Offset = [number, number];
 
@@ -50,7 +57,7 @@ export class Stage {
   constructor(
     lanes: number,
     private verify = false,
-    private anchor: Square = { x: 0, y: 0 },
+    readonly anchor: Square = { x: 0, y: 0 },
   ) {
     this.home = { x: anchor.x + WHITE_KING.x, y: anchor.y + WHITE_KING.y };
     this.board.set(this.home.x, this.home.y, { color: "w", kind: "k" });

@@ -2,14 +2,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { inCheck, isAttacked, legalMoves } from "../chess/rules";
 import { formatProgram, slot, type Program } from "../lang/machine";
 import { MachineRun } from "../sim/machineRun";
+import type { Run } from "../sim/run";
 import { UNIT } from "../sim/stage";
 import { counterSquare, ProgramRun } from "../sim/programRun";
 import { Timeline, type View } from "../sim/timeline";
-import BoardView, { type Bounds, type Guide, type Heat, type Highlight, type Slide } from "./BoardView";
+import BoardView, { type Bounds, type Guide, type Heat, type Hover, type Highlight, type Slide } from "./BoardView";
 import { assembleAnimation, buildAnimation, type Build, type Position } from "./building";
 import Confetti from "./Confetti";
 import Visual, { ArrayBars, NEEDS, type VisualKind } from "./Visual";
 import Rulebook from "./Rulebook";
+import { graphRole, machineRole } from "./pieceRoles";
 import { playSound, unlockSound, type Sound } from "./sounds";
 import { endBounds, machineBounds, machineParts, machineStart, registerValue } from "./machineParts";
 
@@ -29,6 +31,7 @@ const GRAPH_START = 11;
 const MAX_SINGLE_SPEED = 16;
 const SLIDE_MS = 220;
 const SOUND_KEY = "sound";
+const ROLE_WIDTH = 220;
 
 const LAYERS = {
   trail: "Trail",
@@ -547,6 +550,10 @@ export default function Viewer({
     return { name, values, top, active };
   });
 
+  const [hover, setHover] = useState<Hover>();
+  const role = hover && !(ply === 0 && build && performance.now() < build.end) ? (machineRun ? machineRole(machineRun, board, hover) : graphRole(timeline.run as Run, board, hover)) : undefined;
+  const boardSize = rootRef.current?.firstElementChild?.getBoundingClientRect();
+
   const notes = useRef({ timeline, cache: new Map<number, string>() });
   if (notes.current.timeline !== timeline || notes.current.cache.size > 20_000) notes.current = { timeline, cache: new Map() };
   const logStart = Math.max(ply - LOG_MOVES * 2 + (ply % 2 === 0 ? 0 : 1), 0);
@@ -572,10 +579,24 @@ export default function Viewer({
           build={ply === 0 ? build : undefined}
           slide={slide?.ply === ply ? slide : undefined}
           onCamera={() => setUserCamera(true)}
+          onHover={setHover}
           flashUntil={endedAt && !stalemate ? endedAt + FLASH_MS : 0}
           scale={scale ?? (compact ? 10 : 24)}
           zoomSlider={!compact}
         />
+        {role && hover && boardSize && (
+          <div
+            className="piece-role"
+            style={{
+              left: Math.max(Math.min(hover.left + 14, boardSize.width - ROLE_WIDTH - 8), 8),
+              ...(hover.top > boardSize.height / 2 ? { bottom: boardSize.height - hover.top + 14 } : { top: hover.top + 14 }),
+              width: ROLE_WIDTH,
+            }}
+          >
+            <strong>{role.title}</strong>
+            {role.job}
+          </div>
+        )}
         <Confetti burst={stalemate ? 0 : endedAt} />
         {readout && view === "graph" && <div className="readout">{readout(namedValues)}</div>}
         {visual && !opening && (visual !== "path" || view !== "graph") && NEEDS[visual].every((name) => program.vars.includes(name)) && (

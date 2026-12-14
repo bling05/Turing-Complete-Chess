@@ -296,9 +296,9 @@ export function buildAnimation(before: Position, after: Position, start: number)
 
   for (const station of removed) movers.push(...leave(before.board, old.towers[station], 0));
 
-  // Every position has the same kings, fences and walkers, and some have two
-  // bishops. A bishop never leaves its colour, so that tells the two apart.
-  const role = ({ x, y, piece }: Placed) => piece.color + piece.kind + (piece.kind === "b" ? (x + y) & 1 : "");
+  // Every position has the same kings, fences and walkers, and some have a
+  // queen waiting to end the game.
+  const role = ({ piece }: Placed) => piece.color + piece.kind;
   const waiting = [...old.ground];
   for (const p of next.ground) {
     const match = waiting.findIndex((w) => role(w) === role(p));

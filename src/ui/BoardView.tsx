@@ -23,6 +23,8 @@ export type Ray = { from: Square; to: Square; color: string };
 // The piece standing on `to` is drawn on its way there from `from`.
 export type Slide = { from: Square; to: Square; start: number; ms: number };
 
+export type Hover = Square & { left: number; top: number };
+
 type Camera = Square & { scale: number };
 
 type Props = {
@@ -51,6 +53,8 @@ type Props = {
   // Called when the person pans or zooms.
   onCamera?: () => void;
   onSquareClick?: (square: Square) => void;
+  // The square under the pointer, or the one tapped, and where that is in pixels.
+  onHover?: (spot: Hover | undefined) => void;
 };
 
 const LIGHT = "#f0d9b5";
@@ -526,6 +530,8 @@ export default function BoardView(props: Props) {
         }
         request();
       }
+      // The board can move under a pointer that's holding still.
+      updateHover();
     }
 
     function request() {
@@ -548,6 +554,24 @@ export default function BoardView(props: Props) {
       request();
     };
 
+    let mouse: { x: number; y: number } | undefined;
+    let hovered: string | undefined;
+    const updateHover = () => {
+      const { onHover } = propsRef.current;
+      if (!onHover) return;
+      const point = mouse && toBoard(mouse.x, mouse.y);
+      const square = point && { x: Math.floor(point.x), y: Math.floor(point.y) };
+      const key = square && `${square.x},${square.y}`;
+      if (key === hovered) return;
+      hovered = key;
+      const rect = canvas.getBoundingClientRect();
+      onHover(square && { ...square, left: mouse!.x - rect.left, top: mouse!.y - rect.top });
+    };
+    const onLeave = () => {
+      mouse = undefined;
+      updateHover();
+    };
+
     const pointers = new Map<number, { x: number; y: number }>();
     let travel = 0;
 
@@ -559,7 +583,12 @@ export default function BoardView(props: Props) {
 
     const onMove = (e: PointerEvent) => {
       const last = pointers.get(e.pointerId);
-      if (!last) return;
+      if (!last) {
+        mouse = { x: e.clientX, y: e.clientY };
+        updateHover();
+        return;
+      }
+      mouse = undefined;
       touch();
       if (pointers.size === 2) {
         const other = [...pointers.values()].find((p) => p !== last)!;
@@ -580,6 +609,8 @@ export default function BoardView(props: Props) {
       const wasOnly = pointers.size === 1;
       pointers.delete(e.pointerId);
       if (wasOnly && travel < CLICK_SLOP) {
+        mouse = { x: e.clientX, y: e.clientY };
+        updateHover();
         const point = toBoard(e.clientX, e.clientY);
         propsRef.current.onSquareClick?.({ x: Math.floor(point.x), y: Math.floor(point.y) });
       }
@@ -595,6 +626,7 @@ export default function BoardView(props: Props) {
     canvas.addEventListener("pointerdown", onDown);
     canvas.addEventListener("pointermove", onMove);
     canvas.addEventListener("pointerup", onUp);
+    canvas.addEventListener("mouseleave", onLeave);
     canvas.addEventListener("pointercancel", onUp);
     canvas.addEventListener("wheel", onWheel, { passive: false });
     const observer = new ResizeObserver(request);
@@ -608,6 +640,7 @@ export default function BoardView(props: Props) {
       canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("pointerup", onUp);
+      canvas.removeEventListener("mouseleave", onLeave);
       canvas.removeEventListener("pointercancel", onUp);
       canvas.removeEventListener("wheel", onWheel);
     };

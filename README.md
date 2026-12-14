@@ -30,7 +30,7 @@ This site builds a counter machine out of chess:
 3. Each instruction is a short sequence of moves in which Black always has exactly one legal move.
 4. The board has no edges, so a number can grow as large as it needs to.
 5. In the Machine view, the position answers every zero test: whether the queen is at the bottom of her tower decides which way the king is forced to step.
-6. When the program halts, Black is checkmated: the program counter queen drops onto the king's row, or two bishops dive in if the steps aren't on the board.
+6. When the program halts, a queen drops onto the king's row and checkmates him from any distance. If the steps are on the board, that queen is the program counter.
 
 White's moves are written by the compiler, not chosen by an engine. The claim is that the run is a game of legal moves in which every Black move is forced, and in the Machine view every branch is decided by the position. The tests check this for every move of every example.
 
@@ -44,7 +44,8 @@ White's moves are written by the compiler, not chosen by an engine. The claim is
 - The program laid out on the board in pieces, step by step, with a queen as the program counter (for programs that are small enough and have no negative numbers)
 - Negative numbers in the Machine view, using a second tower that counts down
 - Programs can end in checkmate or stalemate, so the game itself can answer yes or no
-- The program counter delivers the final mate
+- A queen that ends every program with checkmate along the king's row
+- Hover over a piece to see what it does
 - The board assembles itself piece by piece as you edit the code, with optional sound
 - Works on phones
 
