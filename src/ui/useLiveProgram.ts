@@ -10,7 +10,7 @@ const sameProgram = (a: Checked, b: Checked) => JSON.stringify([a.program, a.mac
 
 // Why an edit should wait for Run instead of changing the board by itself.
 function holdReason(next: Checked, shown: Checked | undefined, view: View) {
-  if (view !== "machine" || !shown) return undefined;
+  if (view === "graph" || !shown) return undefined;
   if (shown.machine && next.reason) return `The Machine view can't show this: ${next.reason}. Press Run to see it in the Graph view.`;
   if (next.height > MAX_LIVE_HEIGHT) return "This needs a very big board. Press Run to build it.";
   return undefined;

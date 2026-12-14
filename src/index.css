@@ -597,6 +597,35 @@ main.full {
   align-items: flex-start;
 }
 
+.rulebook {
+  max-width: 24rem;
+}
+
+.rulebook h3 {
+  margin: 0 0 0.3rem;
+}
+
+.rulebook p {
+  margin: 0.3rem 0;
+}
+
+.rulebook td {
+  font-family: "Noto Sans", system-ui, sans-serif;
+  font-size: 0.9rem;
+  padding: 0.2rem 0.5rem;
+}
+
+.rulebook tr.active td {
+  background: rgba(245, 194, 66, 0.2);
+  color: var(--bright);
+}
+
+.rulebook .symbol img {
+  display: block;
+  width: 1.3rem;
+  height: 1.3rem;
+}
+
 .variables td:first-child {
   color: var(--bright);
 }

@@ -2,13 +2,13 @@ import { compile } from "../lang/compile";
 import { initialState, run, step, type MachineState, type Program } from "../lang/machine";
 import { MachineStage } from "./machineStage";
 
-const PROBE_STEPS = 5_000_000;
-const MAX_MACHINE_PLIES = 5_000_000;
+export const PROBE_STEPS = 5_000_000;
+export const MAX_MACHINE_PLIES = 5_000_000;
 
 // A tower for one register. A register that goes below zero has two: one
 // counts up from 0, the other counts down. At most one is off its dock.
 export type Station = { reg: string; negative: boolean };
-type Layout = { stations: Station[]; highest: number[] };
+export type Layout = { stations: Station[]; highest: number[] };
 
 // Puts registers that are used one after another close together, since the
 // king walks between them. Swaps pairs while that shortens the total walk.
@@ -48,7 +48,7 @@ function arrange(order: string[], trips: Map<string, number>, named: Set<string>
 
 // Runs the program once without the board: which registers it uses and in
 // what order, which ones go below zero, and how high each tower must be.
-function layout(program: Program): Layout & { halted: boolean } {
+export function layout(program: Program): Layout & { halted: boolean } {
   const state = initialState(program);
   const order: string[] = [];
   const high = new Map<string, number>();
@@ -103,12 +103,13 @@ export class MachineRun {
     verify = false,
     dry = false,
     plan: Layout = layout(program),
+    withBishops = true,
   ) {
     this.stations = plan.stations;
     plan.stations.forEach(({ reg, negative }, i) => (negative ? this.down : this.up).set(reg, i));
     this.machine = initialState(program);
     this.targets = new Set(program.instrs.flatMap((i) => ("target" in i ? [i.target] : [])));
-    this.stage = new MachineStage(plan.highest, verify, dry);
+    this.stage = new MachineStage(plan.highest, verify, dry, withBishops);
   }
 
   get done() {

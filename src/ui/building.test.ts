@@ -3,6 +3,7 @@ import type { Piece, Square } from "../chess/board";
 import { examples } from "../examples";
 import { compile } from "../lang/compile";
 import { machineProgram, MachineRun } from "../sim/machineRun";
+import { ProgramRun } from "../sim/programRun";
 import { Run } from "../sim/run";
 import { assembleAnimation, buildAnimation, moverAt, type Build, type Position } from "./building";
 
@@ -39,6 +40,20 @@ test("the old pieces turn into exactly the new ones", () => {
         const build = buildAnimation(old, next, 0);
         expect(after(build?.tiles ? [] : pieces(old.board), build)).toEqual(pieces(next.board).sort());
       }
+    }
+  }
+});
+
+test("the program's rooms turn into the new ones", () => {
+  const both = (source: string): Position[] => {
+    const run = new ProgramRun(machineProgram(source).program!);
+    return [position(source), { run, board: run.stage.board }];
+  };
+  for (const before of programs.slice(0, 4).flatMap(both)) {
+    for (const next of programs.slice(0, 4).flatMap(both)) {
+      const build = buildAnimation(before, next, 0);
+      expect(after(build?.tiles ? [] : pieces(before.board), build)).toEqual(pieces(next.board).sort());
+      for (const m of build?.movers ?? []) expect(m.path.length).toBeGreaterThan(1);
     }
   }
 });

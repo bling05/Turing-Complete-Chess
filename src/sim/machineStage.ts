@@ -24,9 +24,16 @@ const same = (a: Square, b: Square) => a.x === b.x && a.y === b.y;
 
 export const stationX = (station: number) => STATION_GAP * station;
 export const queenOffset = (value: number): Offset => (value === 0 ? DOCK : [-1, 3 + value]);
+// A tower's value, read from where its queen stands.
+export function towerValue(board: Board, station: number): number {
+  const k = stationX(station);
+  const queen = board.occupied("col", k - 1).find((y) => y >= 4 && board.get(k - 1, y)?.kind === "q");
+  return queen === undefined ? 0 : queen - 3;
+}
+
 export const tubeTop = (highest: number) => 3 + Math.max(highest, 1) + TUBE_SPARE;
 
-export type Gadget = "wait" | "walk" | "step" | "test" | "halt";
+export type Gadget = "wait" | "walk" | "step" | "test" | "halt" | "count";
 export type GadgetRecord = { kind: Gadget; station?: number; start: number };
 
 export class MachineStage {
@@ -41,13 +48,14 @@ export class MachineStage {
   private kingX = 0;
   // Two bishops on squares of opposite colours, waiting to end the game.
   readonly bishops: [Square, Square];
-  // Where the bishops land and the corridor square each one hits.
+  // Where the final pieces land and the corridor square each one hits.
   readonly shots: { from: Square; to: Square }[] = [];
 
   constructor(
     readonly highest: number[],
     private verify = false,
     private dry = false,
+    withBishops = true,
   ) {
     const b = this.board;
     this.values = highest.map(() => 0);
@@ -63,7 +71,7 @@ export class MachineStage {
     b.set(-1, WALKER_ROW, W("r"));
     b.set(2, WALKER_ROW, W("r"));
     b.set(0, 0, { color: "b", kind: "k" });
-    for (const { x, y } of this.bishops) b.set(x, y, W("b"));
+    if (withBishops) for (const { x, y } of this.bishops) b.set(x, y, W("b"));
     highest.forEach((high, station) => {
       const at = (dx: number, dy: number, piece: Piece) => b.set(stationX(station) + dx, dy, piece);
       const top = tubeTop(high);
@@ -167,15 +175,27 @@ export class MachineStage {
   // Slides the register's queen up or down its tube in one move. To or from
   // the dock it stops at 1 on the way, since the dock is off the tube's line.
   slide(station: number, value: number) {
+    if (this.values[station] === value) return;
+    this.walkTo(station);
+    this.lift(station, value);
+  }
+
+  // Moves the queen without bringing the king to her.
+  lift(station: number, value: number) {
     const from = this.values[station];
     if (from === value) return;
-    this.walkTo(station);
     this.begin("step", station);
     const stops = [from, ...(from === 0 && value > 1 ? [1] : []), ...(value === 0 && from > 1 ? [1] : []), value];
     for (let i = 1; i < stops.length; i++) {
       this.play(this.at(station, queenOffset(stops[i - 1])), this.at(station, queenOffset(stops[i])), this.otherPocketSquare());
     }
     this.values[station] = value;
+  }
+
+  // Moves the program counter while the king waits.
+  carry(from: Square, to: Square) {
+    this.begin("count");
+    this.play(from, to, this.otherPocketSquare());
   }
 
   // Opens both shutters and frees the square left of the pocket. The queen's
@@ -230,6 +250,24 @@ export class MachineStage {
     this.begin("halt");
     const second = this.bishops[1];
     this.white(second, this.shoot(second, this.pocket + 1));
+    if (this.verify && status(this.board, "b") !== "stalemate") throw new Error("expected stalemate");
+  }
+
+  // The program counter drops to the corridor and mates the king along it,
+  // however far away he is.
+  drop(from: Square) {
+    this.begin("halt");
+    const landing = this.corridor(from.x);
+    this.shots.push({ from: landing, to: this.corridor(this.king) });
+    this.white(from, landing);
+    if (this.verify && status(this.board, "b") !== "checkmate") throw new Error("expected checkmate");
+  }
+
+  // The carriage closes to one square, which leaves the king no move.
+  close() {
+    this.kingOn("left");
+    this.begin("halt");
+    this.white(this.walker(this.pocket + 2), this.walker(this.pocket + 1));
     if (this.verify && status(this.board, "b") !== "stalemate") throw new Error("expected stalemate");
   }
 

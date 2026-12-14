@@ -1,6 +1,7 @@
 import type { Board, Kind, Piece, Placed, Square } from "../chess/board";
 import type { MachineRun } from "../sim/machineRun";
 import { stationX } from "../sim/machineStage";
+import { ProgramRun, RAIL_ROW, ROOM_WIDTH, roomX, SHELF_ROW, type Card } from "../sim/programRun";
 
 // How long the squares take to pop in, spreading out from the king.
 const TILE_MS = 260;
@@ -15,6 +16,8 @@ const SHIFT_MS = 500;
 const SHIFT_STAGGER_MS = 40;
 const TOWER_STAGGER_MS = 150;
 const STAGGERED_TOWERS = 6;
+const ROOM_STAGGER_MS = 120;
+const STAGGERED_ROOMS = 8;
 // New towers wait for the others to make room.
 const GAP_MS = 300;
 const TOWER_BOTTOM = 2;
@@ -74,11 +77,12 @@ function route(board: Board, target: Square, kind: Kind, side: 1 | -1): Square[]
         for (let n = 1; n <= MAX_SLIDE; n++) {
           const square = { x: from.x + dx * n, y: from.y + dy * n };
           if (!free(square)) break;
-          if (n >= 3) options.push(square);
+          options.push(square);
         }
       }
-      const away = options.filter((s) => distance(s, target) > distance(from, target) + 2);
-      if (away.length) options = away;
+      const long = options.filter((s) => distance(s, from) >= 3);
+      const away = long.filter((s) => distance(s, target) > distance(from, target) + 2);
+      options = away.length ? away : long.length ? long : options;
     } else {
       const jumps = kind === "n" ? JUMPS : [...STRAIGHT, ...DIAGONAL];
       options = jumps.map(([dx, dy]) => ({ x: from.x + dx, y: from.y + dy })).filter(free);
@@ -89,7 +93,8 @@ function route(board: Board, target: Square, kind: Kind, side: 1 | -1): Square[]
     if (!before) break;
     path.unshift(before);
   }
-  return path;
+  // A piece walled in on every side drops in from above.
+  return path.length > 1 ? path : [{ x: target.x, y: target.y + MARCH }, target];
 }
 
 // Knights moving along a row zigzag there in real knight moves, unless it's far.
@@ -101,15 +106,26 @@ function shiftPath(piece: Piece, from: Square, to: Square): Square[] {
   return path;
 }
 
-// Splits the pieces into towers, by station, and everything below them.
+// Splits the pieces into towers, the program's rooms, its shelf, its counter,
+// and the ground below them.
 function sortPieces({ run, board }: Position) {
   const towers: Placed[][] = run.stations.map(() => []);
+  const rooms: Placed[][] = run instanceof ProgramRun ? run.cards.map(() => []) : [];
+  const shelf: Placed[] = [];
+  const counter: Placed[] = [];
   const ground: Placed[] = [];
+  const first = roomX(run.stations.length, 1);
   for (const placed of board.pieces()) {
+    if (rooms.length > 0 && placed.y >= SHELF_ROW && placed.x >= first - 4) {
+      if (placed.y === SHELF_ROW) shelf.push(placed);
+      else if (placed.y === RAIL_ROW) counter.push(placed);
+      else rooms[Math.floor((placed.x - first) / ROOM_WIDTH)].push(placed);
+      continue;
+    }
     const tower = placed.y >= TOWER_BOTTOM ? towers[Math.floor((placed.x + 5) / stationX(1))] : undefined;
     (tower ?? ground).push(placed);
   }
-  return { towers, ground: ground.sort(order) };
+  return { towers, rooms, shelf: shelf.sort(order), counter, ground: ground.sort(order) };
 }
 
 // Which old tower each new one comes from. Leftovers are paired in order, so a renamed variable keeps its tower.
@@ -125,6 +141,25 @@ function matchTowers(before: MachineRun, after: MachineRun) {
   const removed = [...old.values()];
   return { matches: found.map((match) => match ?? removed.shift()), removed, mostlyNew: fresh > 1 && fresh > found.length / 2 };
 }
+
+// Which old room each new one comes from: the same instructions at the start
+// and at the end. Those in between are new.
+function matchRooms(before: MachineRun, after: MachineRun) {
+  if (!(before instanceof ProgramRun) || !(after instanceof ProgramRun)) return [];
+  const key = (run: ProgramRun, card: Card) =>
+    [card.kind, "tower" in card && run.stations[card.tower - 1].reg, (card.kind === "add" || card.kind === "subtract") && card.number].join(" ");
+  const old = before.cards.map((card) => key(before, card));
+  const next = after.cards.map((card) => key(after, card));
+  const shortest = Math.min(old.length, next.length);
+  let start = 0;
+  while (start < shortest && old[start] === next[start]) start++;
+  let end = 0;
+  while (end < shortest - start && old[old.length - 1 - end] === next[next.length - 1 - end]) end++;
+  return next.map((_, i) => (i < start ? i : i >= next.length - end ? i - next.length + old.length : undefined));
+}
+
+const roomWait = (room: number) => ROOM_STAGGER_MS * Math.min(room, STAGGERED_ROOMS);
+const shelfWait = (i: number) => Math.min(i * 15, 600);
 
 const towerWait = (station: number) => TOWER_STAGGER_MS * Math.min(station, STAGGERED_TOWERS);
 
@@ -177,8 +212,8 @@ function finish(movers: Mover[], start: number, tiles = false): Build | undefine
 // Brings every piece in from nothing. Pieces further right come later.
 export function assembleAnimation(board: Board, start: number, run?: MachineRun): Build | undefined {
   if (!run) return finish(enter(board, board.pieces(), TILES_FIRST_MS), start, true);
-  const { towers, ground } = sortPieces({ run, board });
-  return finish([...enter(board, ground, TILES_FIRST_MS), ...towers.flatMap((pieces, station) => enter(board, pieces, TILES_FIRST_MS + towerWait(station)))], start, true);
+  const { towers, rooms, shelf, counter, ground } = sortPieces({ run, board });
+  return finish([...enter(board, ground, TILES_FIRST_MS), ...towers.flatMap((pieces, station) => enter(board, pieces, TILES_FIRST_MS + towerWait(station))), ...shelf.flatMap((pawn, i) => enter(board, [pawn], TILES_FIRST_MS + shelfWait(i))), ...rooms.flatMap((pieces, room) => enter(board, pieces, TILES_FIRST_MS + GAP_MS + roomWait(room))), ...enter(board, counter, TILES_FIRST_MS + GAP_MS)], start, true);
 }
 
 // Turns one machine position into another, or assembles it when little is kept.
@@ -226,16 +261,51 @@ export function buildAnimation(before: Position, after: Position, start: number)
     }
   });
 
+  const roomMatches = matchRooms(before.run, after.run);
+  const kept = new Set(roomMatches);
+  old.rooms.forEach((pieces, room) => {
+    if (!kept.has(room)) movers.push(...leave(before.board, pieces, 0));
+  });
+  let built = 0;
+  next.rooms.forEach((pieces, room) => {
+    const match = roomMatches[room];
+    if (match === undefined) {
+      movers.push(...enter(after.board, pieces, GAP_MS + roomWait(built++)));
+      return;
+    }
+    const shift = roomX(after.run.stations.length, room + 1) - roomX(before.run.stations.length, match + 1);
+    const squares = new Map(old.rooms[match].map((p) => [at(p.x + shift, p.y), p]));
+    const fresh: Placed[] = [];
+    for (const p of pieces) {
+      const from = squares.get(at(p.x, p.y));
+      if (from?.piece.kind !== p.piece.kind) fresh.push(p);
+      else {
+        move(p.piece, from, p, SHIFT_STAGGER_MS * Math.min(room, STAGGERED_ROOMS));
+        squares.delete(at(p.x, p.y));
+      }
+    }
+    movers.push(...enter(after.board, fresh, GAP_MS), ...leave(before.board, [...squares.values()], 0));
+  });
+
+  const oldShelf = new Set(old.shelf.map((p) => p.x));
+  const newShelf = new Set(next.shelf.map((p) => p.x));
+  next.shelf.filter((p) => !oldShelf.has(p.x)).forEach((p, i) => movers.push(...enter(after.board, [p], shelfWait(i))));
+  movers.push(...leave(before.board, old.shelf.filter((p) => !newShelf.has(p.x)), 0));
+  if (old.counter.length && next.counter.length) move(next.counter[0].piece, old.counter[0], next.counter[0], 0);
+  else movers.push(...enter(after.board, next.counter, GAP_MS), ...leave(before.board, old.counter, 0));
+
   for (const station of removed) movers.push(...leave(before.board, old.towers[station], 0));
 
-  // Every position has the same kings, fences, walkers and bishops. A bishop
-  // never leaves its colour, so that tells the two apart.
+  // Every position has the same kings, fences and walkers, and some have two
+  // bishops. A bishop never leaves its colour, so that tells the two apart.
   const role = ({ x, y, piece }: Placed) => piece.color + piece.kind + (piece.kind === "b" ? (x + y) & 1 : "");
   const waiting = [...old.ground];
   for (const p of next.ground) {
-    const [from] = waiting.splice(waiting.findIndex((w) => role(w) === role(p)), 1);
-    move(p.piece, from, p, 0);
+    const match = waiting.findIndex((w) => role(w) === role(p));
+    if (match < 0) movers.push(...enter(after.board, [p], GAP_MS));
+    else move(p.piece, waiting.splice(match, 1)[0], p, 0);
   }
+  movers.push(...leave(before.board, waiting, 0));
   return finish(movers, start);
 }
 

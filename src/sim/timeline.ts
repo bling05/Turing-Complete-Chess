@@ -3,6 +3,7 @@ import type { Program } from "../lang/machine";
 import { notation } from "../chess/notation";
 import { MachineRun } from "./machineRun";
 import { IntList } from "./moves";
+import { ProgramRun } from "./programRun";
 import { Run } from "./run";
 
 const CHECKPOINT_EVERY = 1024;
@@ -38,8 +39,10 @@ export class Timeline {
   constructor(
     readonly program: Program,
     readonly view: View = "graph",
+    // Keep the machine's instructions on the board too.
+    stored = false,
   ) {
-    this.run = view === "machine" ? new MachineRun(program) : new Run(program);
+    this.run = view === "graph" ? new Run(program) : stored ? new ProgramRun(program) : new MachineRun(program);
     this.replay = this.run.stage.board.clone();
     this.every = CHECKPOINT_EVERY * Math.max(1, Math.ceil(this.replay.size / 128));
     this.checkpoints.push(this.replay.clone());

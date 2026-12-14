@@ -1,7 +1,8 @@
 import type { Board } from "../chess/board";
 import { displayName } from "../lang/compile";
 import type { MachineRun } from "../sim/machineRun";
-import { FENCE_X, queenOffset, stationX, tubeTop, WALKER_ROW, type GadgetRecord } from "../sim/machineStage";
+import { FENCE_X, queenOffset, stationX, towerValue, tubeTop, WALKER_ROW, type GadgetRecord } from "../sim/machineStage";
+import { CARD_ROW, counterSquare, currentRoom, ProgramRun, RAIL_ROW, ROOM_WIDTH, roomX, SHELF_ROW, type Card } from "../sim/programRun";
 import type { Bounds, Outline, Ray } from "./BoardView";
 
 const PART = "rgba(40, 38, 35, 0.7)";
@@ -9,13 +10,6 @@ const ACTIVE = "rgba(98, 196, 255, 0.95)";
 const OPERATION = "rgba(245, 194, 66, 0.95)";
 const OUTER = "rgba(232, 140, 210, 0.9)";
 const RAY = "rgba(255, 70, 70, 0.8)";
-
-// A register's value, read from where its queen stands.
-function towerValue(board: Board, station: number): number {
-  const k = stationX(station);
-  const queen = board.occupied("col", k - 1).find((y) => y >= 4 && board.get(k - 1, y)?.kind === "q");
-  return queen === undefined ? 0 : queen - 3;
-}
 
 function gadgetAt(gadgets: GadgetRecord[], ply: number): GadgetRecord | undefined {
   let low = 0;
@@ -34,14 +28,71 @@ export function registerValue(run: MachineRun, board: Board, reg: string): numbe
   return towerValue(board, run.station(reg)!) - (down === undefined ? 0 : towerValue(board, down));
 }
 
+// With the program on the board, the view opens on the last few towers and the first few steps.
+const START_ROOMS = 8;
+const START_TOWERS_WIDTH = 24;
+
+function cardText(run: ProgramRun, card: Card): string {
+  const name = "tower" in card ? displayName(run.stations[card.tower - 1].reg) : "";
+  switch (card.kind) {
+    case "add":
+      return `${name} + ${card.number}`;
+    case "subtract":
+      return `${name} − ${card.number}`;
+    case "clear":
+      return `${name} = 0`;
+    case "test":
+      return `if ${name} = 0 go to step ${card.number}`;
+    case "jump":
+      return `go to step ${card.number}`;
+    default:
+      return card.kind;
+  }
+}
+
+// A numbered box around each instruction, with the one being run spelled out.
+function roomOutlines(run: ProgramRun, board: Board): Outline[] {
+  const towers = run.stations.length;
+  const current = currentRoom(board, towers);
+  const boxes = run.cards.map((card, i): Outline => {
+    const x = roomX(towers, i + 1);
+    const top = CARD_ROW + Math.max(2, "tower" in card ? card.tower : 0, "number" in card ? card.number : 0);
+    return { minX: x, maxX: x + ROOM_WIDTH - 2, minY: CARD_ROW - 1, maxY: top, label: `step ${i + 1}`, color: PART, labelAt: "top" };
+  });
+  // Last, so its longer label is on top.
+  const [active] = boxes.splice(current - 1, 1);
+  const x = roomX(towers, current);
+  return [
+    ...boxes,
+    { ...active, label: `step ${current}: ${cardText(run, run.cards[current - 1])}`, color: OPERATION, glow: true, wide: true },
+    { minX: x, maxX: x + ROOM_WIDTH - 2, minY: Math.min(SHELF_ROW, counterSquare(board, towers).y), maxY: RAIL_ROW, label: "program counter", color: OPERATION, bold: true, wide: true },
+  ];
+}
+
 // Every gadget: the fences, all the towers and the bishops.
 export function machineBounds(run: MachineRun): Bounds {
   const top = Math.max(...run.stage.highest.map(tubeTop));
-  return { minX: FENCE_X - 1, maxX: stationX(run.stations.length) + 13, minY: WALKER_ROW - 4, maxY: top + 1 };
+  const maxX = run instanceof ProgramRun ? roomX(run.stations.length, run.cards.length + 1) + 4 : stationX(run.stations.length) + 13;
+  return { minX: FENCE_X - 1, maxX, minY: WALKER_ROW - 4, maxY: top + 1 };
+}
+
+// The king and the program counter, for the mate at the end.
+export function endBounds(run: ProgramRun, board: Board): Bounds {
+  const start = machineStart(run);
+  return {
+    ...start,
+    minX: Math.min(start.minX, board.kings.b!.x - 6),
+    maxX: Math.max(start.maxX, counterSquare(board, run.stations.length).x + ROOM_WIDTH),
+  };
 }
 
 // A first look: up to `towers` towers, up to a little above where the queens start.
 export function machineStart(run: MachineRun, towers = 6): Bounds {
+  if (run instanceof ProgramRun) {
+    const program = roomX(run.stations.length, 1);
+    const rooms = Math.min(run.cards.length, START_ROOMS);
+    return { minX: Math.max(-6, program - START_TOWERS_WIDTH), maxX: program + rooms * ROOM_WIDTH - 1, minY: WALKER_ROW - 3, maxY: 19 };
+  }
   return { minX: -7, maxX: Math.min(stationX(run.stations.length - 1) + 3, stationX(towers - 1)), minY: WALKER_ROW - 3, maxY: 19 };
 }
 
@@ -62,11 +113,12 @@ export function machineParts(run: MachineRun, board: Board, ply: number, { parts
     if (value === 0 && open2) lines.push({ from: { x: k + queenOffset(0)[0], y: 4 }, to: { x: k + 1, y: 0 }, color: RAY });
   }
   if (rays) {
-    for (const { from, to } of run.stage.shots) if (board.get(from.x, from.y)?.kind === "b") lines.push({ from, to, color: RAY });
+    for (const { from, to } of run.stage.shots) if (board.get(from.x, from.y)) lines.push({ from, to, color: RAY });
   }
   if (!parts) return { outlines, rays: lines };
 
-  const operations = run.program.operations ?? [];
+  if (run instanceof ProgramRun) outlines.push(...roomOutlines(run, board));
+  const operations = run instanceof ProgramRun ? [] : (run.program.operations ?? []);
   const opIndex = pc === undefined ? undefined : run.program.instrs[pc]?.operation;
   const span = (regs: string[], margin: number, label: string, color: string): Outline | undefined => {
     const stations = regs.flatMap((reg) => [run.station(reg), run.negativeStation(reg)]).filter((s) => s !== undefined);
@@ -76,8 +128,8 @@ export function machineParts(run: MachineRun, board: Board, ply: number, { parts
     const top = Math.max(...stations.map((s) => tops[s]));
     return { minX: stationX(low) - 6 - margin, maxX: stationX(high) + 2 + margin, minY: WALKER_ROW - 2 - margin, maxY: top + 1 + margin, label, color };
   };
-  if (opIndex !== undefined) {
-    const op = operations[opIndex];
+  const op = opIndex === undefined ? undefined : operations[opIndex];
+  if (op) {
     const outer = op.parent === undefined ? undefined : operations[op.parent];
     const inner = span(op.regs, 0, op.label, OPERATION);
     const around = outer && span(outer.regs, 2, outer.label, OUTER);

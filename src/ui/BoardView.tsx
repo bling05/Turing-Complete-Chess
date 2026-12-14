@@ -14,8 +14,9 @@ export type Graph = { unit: number; grid: boolean; axes?: string[] };
 // How many moves the king spent in each unit cell, keyed "x,y".
 export type Heat = { cells: Map<string, number>; max: number };
 // A labelled box around squares minX..maxX by minY..maxY.
-// A glowing outline is tinted inside; a bold one is drawn solid.
-export type Outline = Bounds & { label?: string; color: string; glow?: boolean; bold?: boolean; labelAt?: "top" | "bottom" | "inside" };
+// A glowing outline is tinted inside; a bold one is drawn solid. A wide
+// label shows even when it sticks out past the box.
+export type Outline = Bounds & { label?: string; color: string; glow?: boolean; bold?: boolean; wide?: boolean; labelAt?: "top" | "bottom" | "inside" };
 // A line of attack, drawn from the centre of one square to another.
 export type Ray = { from: Square; to: Square; color: string };
 
@@ -44,6 +45,8 @@ type Props = {
   flashUntil?: number;
   center?: Square;
   scale?: number;
+  // Pieces are drawn as dots when squares are smaller than this many pixels.
+  dotsBelow?: number;
   zoomSlider?: boolean;
   // Called when the person pans or zooms.
   onCamera?: () => void;
@@ -120,7 +123,7 @@ export default function BoardView(props: Props) {
 
     function draw() {
       frame = 0;
-      const { board, highlights = [], trail, guides = [], graph, heat, outlines = [], rays = [], label, follow, flashUntil = 0 } = propsRef.current;
+      const { board, highlights = [], trail, guides = [], graph, heat, outlines = [], rays = [], label, follow, flashUntil = 0, dotsBelow = 12 } = propsRef.current;
       const now = performance.now();
       const build = propsRef.current.build && now < propsRef.current.build.end ? propsRef.current.build : undefined;
       const { width, height } = canvas.getBoundingClientRect();
@@ -353,7 +356,7 @@ export default function BoardView(props: Props) {
           if (alpha <= 0 || x < minX - 1 || x > maxX + 1 || y < minY - 1 || y > maxY + 1) continue;
           ctx.globalAlpha = alpha;
           const image = pieceImage(mover.piece);
-          if (!image || s < 12) {
+          if (!image || s < dotsBelow) {
             drawPiece(x, y, mover.piece.color, image);
             continue;
           }
@@ -412,7 +415,7 @@ export default function BoardView(props: Props) {
         ctx.strokeRect(left, top, right - left, bottom - top);
         ctx.setLineDash([]);
         const w = o.label ? ctx.measureText(o.label).width + 10 : 0;
-        if (!o.label || right - left < w * 0.6) continue;
+        if (!o.label || (!o.wide && right - left < w * 0.6)) continue;
         const lx = Math.min(Math.max((left + right) / 2, w / 2 + 4, left + w / 2), width - w / 2 - 4, right - w / 2);
         const inside = Math.min(Math.max(top + 14, 14), bottom - 14, height - 14);
         const ly = o.labelAt === "top" ? top - 11 : o.labelAt === "inside" ? inside : bottom + 11;
@@ -436,7 +439,7 @@ export default function BoardView(props: Props) {
       }
 
       function drawPiece(x: number, y: number, color: string, image: HTMLImageElement | undefined) {
-        if (image && s >= 12) {
+        if (image && s >= dotsBelow) {
           ctx.drawImage(image, screenX(x), screenY(y), s, s);
         } else {
           ctx.fillStyle = color === "w" ? "#e8e6e3" : "#e03c3c";
@@ -446,7 +449,7 @@ export default function BoardView(props: Props) {
       }
 
       const king = board.kings.b;
-      if (king && s < 12 && !hidden(king.x, king.y)) {
+      if (king && s < dotsBelow && !hidden(king.x, king.y)) {
         ctx.fillStyle = "#e03c3c";
         ctx.beginPath();
         ctx.arc(screenX(king.x + 0.5), screenY(king.y - 0.5), 5, 0, Math.PI * 2);

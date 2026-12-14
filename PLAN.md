@@ -460,3 +460,16 @@ Meant to feel like the builds in the LEGO movies: quick, snappy and heavy.
 - A speaker button in the player, off by default and remembered. Small viewers are silent.
 - Move and check sounds play up to 16 moves/s and when stepping by hand. Checkmate and stalemate play at any speed. Dragging the timeline is silent.
 - Moves use wood sounds from Kenney's Impact Sounds (CC0), as WAV so every browser plays them. The notes for check and the endings are generated. Lichess's sounds are AGPL, so they can't be used here.
+
+## 14. The program on the board
+
+The Machine view keeps the numbers on the board, but the instructions live in White's script: two programs with the same variables can start from the same position. So the Machine view puts the instructions on the board too, like a stored-program computer. This began as a third view and is now the Machine view's default; programs that don't fit, and the front page, show only the towers.
+
+- **Layout:** the Machine view's towers, then a shelf of pawns to the right with one room per instruction above it. A White queen on the shelf is the program counter: she stands under the instruction being run.
+- **An instruction** is a symbol, then a stack of pawns counting out the tower, then a stack for the number (an amount, or the room to go to). Queen on a pawn adds, pawn on a queen subtracts, a lone queen clears, a knight tests for 0, a bishop jumps and two bishops stalemate. Checkmate is a gap in the shelf with nothing above it.
+- **Endings:** at the gap the queen drops from row 3 to row 0 and mates along the empty corridor from any distance, in one move. For stalemate the carriage's right rook steps left, leaving the king unattacked with no move. No parked bishops are needed.
+- **White reads the board.** `ProgramRun` looks at the pieces above the queen and at the queens' heights, never at the compiled code. Tests change pieces by hand and check that the answer changes: taking a pawn off the 15 in 15 × 8 gives 14 × 8.
+- **The king only walks for tests.** He waits in his pocket the rest of the time, so runs take less than half the moves of the towers alone.
+- **Why it's safe:** rows 1 and −1 stay empty, and the shelf blocks every line from the rooms down to the king's row.
+- **Limits:** no negative numbers yet, and at most 40,000 pawns of instructions. Six queens, bubble sort and the sieve are too big; circle, π and the dragon curve use negative numbers.
+- **What is still scripted:** White follows a rulebook, but it's the same one for every program. The board size still comes from running the program once first.

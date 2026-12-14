@@ -17,11 +17,13 @@ function decode(text: string): string {
   return new TextDecoder().decode(Uint8Array.from(binary, (c) => c.charCodeAt(0)));
 }
 
+const VIEWS: View[] = ["graph", "machine"];
 const urlParams = () => new URLSearchParams(window.location.hash.split("?")[1]);
 
 function startingView(): View {
   const params = urlParams();
-  if (params.get("view") === "machine" || params.get("view") === "graph") return params.get("view") as View;
+  const view = VIEWS.find((v) => v === params.get("view"));
+  if (view) return view;
   return examples.find((e) => e.id === params.get("example"))?.opens ?? "machine";
 }
 
@@ -123,6 +125,8 @@ export default function Playground() {
           <Viewer
             program={built.program}
             machine={built.machine}
+            stored={!built.storedReason}
+            storedReason={built.storedReason}
             view={view}
             onViewChange={setView}
             visual={shownExample?.visual}

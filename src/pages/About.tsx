@@ -37,7 +37,12 @@ export default function About() {
       <p>Checking for "below zero" works like the zero test, on that second tower.</p>
       <p>The towers are arranged so variables used together sit close, which keeps the king's walks short.</p>
       <p>Multiplying, dividing and comparing are all loops of these same steps.</p>
-      <p>At the end, two bishops dive in from the right. Each covers one of the king's two squares, so it's checkmate. For stalemate(), only one comes.</p>
+      <p>To the right of the towers, the program itself is laid out in pieces, one box per step.</p>
+      <p>A White queen, the program counter, stands under the current step.</p>
+      <p>White reads the pieces above her and does what they say, using the same short rulebook for every program.</p>
+      <p>The last step has no pawn under it, so she drops to the king's row and checkmates him from any distance.</p>
+      <p>For stalemate(), the carriage closes so the king can't move.</p>
+      <p>Programs that are very big or use negative numbers show only the towers. They end with two bishops diving in from the right.</p>
       <p>It's offered for programs that aren't too long to play.</p>
 
       <h2>What is scripted and what is forced</h2>
@@ -61,6 +66,20 @@ export default function About() {
       <p>
         A program normally ends in checkmate. Use <code>stalemate()</code> to end it in stalemate instead, so the game itself can answer yes or no.
       </p>
+
+      <h2>Earlier work</h2>
+      <p>Others studied infinite chess and chess machines before this site.</p>
+      <ul>
+        <li>
+          Adam P. Goucher, <a href="https://cp4space.hatsya.com/2013/04/05/3d-chess-is-turing-complete/">3D chess is Turing-complete</a> (2013)
+        </li>
+        <li>
+          C. D. A. Evans and Joel David Hamkins, <a href="https://arxiv.org/abs/1302.4377">Transfinite game values in infinite chess</a> (2013)
+        </li>
+        <li>
+          Matthew Bolan and Andreas Tsevas, <a href="https://arxiv.org/abs/2602.14277">Universality of Infinite Chess</a> (2026)
+        </li>
+      </ul>
 
       <h2>Credits</h2>
       <p>

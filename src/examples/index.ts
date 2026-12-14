@@ -71,7 +71,7 @@ export const examples: Example[] = [
     explain: [
       "Takes 3 away from n until less than 3 is left. If nothing is left, n was divisible by 3.",
       "The answer is how the game ends: checkmate means yes, stalemate means no.",
-      "Try changing n to 20 to see the stalemate. At the end, the halt bishops come in: both for checkmate, only one for stalemate.",
+      "Try changing n to 20 to see the stalemate. For checkmate, the queen under the steps drops and attacks the king. For stalemate, the carriage closes so he can't move.",
     ],
   },
   {

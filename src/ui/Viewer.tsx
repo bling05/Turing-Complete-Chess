@@ -3,13 +3,15 @@ import { inCheck, isAttacked, legalMoves } from "../chess/rules";
 import { formatProgram, slot, type Program } from "../lang/machine";
 import { MachineRun } from "../sim/machineRun";
 import { UNIT } from "../sim/stage";
+import { counterSquare, ProgramRun } from "../sim/programRun";
 import { Timeline, type View } from "../sim/timeline";
 import BoardView, { type Bounds, type Guide, type Heat, type Highlight, type Slide } from "./BoardView";
 import { assembleAnimation, buildAnimation, type Build, type Position } from "./building";
 import Confetti from "./Confetti";
 import Visual, { ArrayBars, NEEDS, type VisualKind } from "./Visual";
+import Rulebook from "./Rulebook";
 import { playSound, unlockSound, type Sound } from "./sounds";
-import { machineBounds, machineParts, machineStart, registerValue } from "./machineParts";
+import { endBounds, machineBounds, machineParts, machineStart, registerValue } from "./machineParts";
 
 const SPEEDS = [1, 4, 16, 64, 256, 1024, 4096, 16384, 65536];
 const FLASH_MS = 1600;
@@ -44,11 +46,15 @@ const VIEW_LAYERS: Record<View, Layer[]> = {
   graph: ["trail", "grid", "axes", "heat", "build", "step", "forced"],
   machine: ["parts", "rays", "build", "step", "forced"],
 };
+const VIEW_NAMES: Record<View, string> = { graph: "Graph", machine: "Machine" };
 
 type Props = {
   program: Program;
   // The same code compiled for the machine view, when it can run there.
   machine?: Program;
+  // Keep the machine's instructions on the board, or say why they can't be.
+  stored?: boolean;
+  storedReason?: string;
   view?: View;
   onViewChange?: (view: View) => void;
   // The code the program was compiled from, for the code line layer.
@@ -139,6 +145,8 @@ function pathStart(timeline: Timeline) {
 export default function Viewer({
   program: graphProgram,
   machine,
+  stored = false,
+  storedReason,
   view: requestedView = "graph",
   onViewChange,
   source,
@@ -158,8 +166,8 @@ export default function Viewer({
   fitKey = 0,
 }: Props) {
   const view = machine ? requestedView : "graph";
-  const program = view === "machine" ? machine! : graphProgram;
-  const timeline = useMemo(() => new Timeline(program, view), [program, view]);
+  const program = view === "graph" ? graphProgram : machine!;
+  const timeline = useMemo(() => new Timeline(program, view, stored), [program, view, stored]);
   const machineRun = timeline.run instanceof MachineRun ? timeline.run : undefined;
   const [requestedPly, setPly] = useState(0);
   // A new program can render once before the reset below, with a move number past its end.
@@ -225,17 +233,20 @@ export default function Viewer({
   // Which loaded programs have been seen in which view. The first time, the whole board is assembled.
   const seen = useRef(new Set<string>());
   const seenKey = `${fitKey} ${view}`;
+  const loaded = useRef<number>(undefined);
   const fullBuild = useMemo(() => {
     if (!layers.build || !assemble) return undefined;
     const board = timeline.boardAt(0);
     const now = performance.now();
-    if (!seen.current.has(seenKey)) return assembleAnimation(board, now, machineRun);
+    // Edits, and switching between Machine and Program, only move what changes.
     const before = shownPosition.current;
-    return before && machineRun && buildAnimation(before, { run: machineRun, board }, now);
+    if (before && machineRun && loaded.current === fitKey) return buildAnimation(before, { run: machineRun, board }, now);
+    return seen.current.has(seenKey) ? undefined : assembleAnimation(board, now, machineRun);
   }, [timeline]);
   useEffect(() => {
     seen.current.add(seenKey);
-  }, [seenKey]);
+    loaded.current = fitKey;
+  }, [seenKey, fitKey]);
   const [skipped, setSkipped] = useState<Build>();
   const build = fullBuild === skipped ? undefined : fullBuild;
   const [opened, setOpened] = useState<Build>();
@@ -480,6 +491,18 @@ export default function Viewer({
     };
   }, [opening, build, userCamera]);
 
+  // Pulls back if the king or the queen that mates him is out of view.
+  const pulledBack = useRef(false);
+  useEffect(() => {
+    if (!(machineRun instanceof ProgramRun) || userCamera) return;
+    const start = machineStart(machineRun);
+    const end = finished && !timeline.run.machine.stalemate ? endBounds(machineRun, board) : undefined;
+    const far = end && (end.minX < start.minX || end.maxX > start.maxX);
+    if (far) setFit({ ...end, key: performance.now(), glide: GLIDE_MS });
+    else if (pulledBack.current && ply === 0) setFit({ ...start, key: performance.now() });
+    if (far || ply === 0) pulledBack.current = !!far;
+  }, [finished, ply === 0, timeline]);
+
   const parts = machineRun && machineParts(machineRun, board, ply, { parts: shown("parts"), rays: shown("rays"), pc });
 
   const autoBounds = autoFit && !userCamera ? boundsUpTo(ply) : undefined;
@@ -540,10 +563,11 @@ export default function Viewer({
           graph={shown("grid") || shown("axes") || shown("heat") ? { unit: UNIT, grid: layers.grid, axes: layers.axes ? program.plot : undefined } : undefined}
           heat={shown("heat") ? heatUpTo(ply) : undefined}
           outlines={parts?.outlines}
+          dotsBelow={machineRun instanceof ProgramRun ? 10 : undefined}
           rays={parts?.rays}
           label={stepLabel}
           highlights={highlights}
-          follow={(compact ? !machineRun && (playing || atEnd) : following) && !autoFit ? board.kings.b : undefined}
+          follow={(compact ? !machineRun && (playing || atEnd) : following) && !autoFit ? (machineRun instanceof ProgramRun ? counterSquare(board, machineRun.stations.length) : board.kings.b) : undefined}
           fit={autoFitView ?? fit}
           build={ply === 0 ? build : undefined}
           slide={slide?.ply === ply ? slide : undefined}
@@ -554,7 +578,7 @@ export default function Viewer({
         />
         <Confetti burst={stalemate ? 0 : endedAt} />
         {readout && view === "graph" && <div className="readout">{readout(namedValues)}</div>}
-        {visual && !opening && (visual !== "path" || view === "machine") && NEEDS[visual].every((name) => program.vars.includes(name)) && (
+        {visual && !opening && (visual !== "path" || view !== "graph") && NEEDS[visual].every((name) => program.vars.includes(name)) && (
           <Visual
             kind={visual}
             get={(name) => timeline.valueAt(settledStep, program.vars.indexOf(name))}
@@ -609,7 +633,7 @@ export default function Viewer({
         )}
         <button onClick={fitAll}>Fit</button>
         {!compact && (
-          <button className={following ? "active" : ""} aria-pressed={following} title="Keep the king in view" onClick={() => setFollowing(!following)}>
+          <button className={following ? "active" : ""} aria-pressed={following} title={machineRun instanceof ProgramRun ? "Keep the program counter in view" : "Keep the king in view"} onClick={() => setFollowing(!following)}>
             Follow
           </button>
         )}
@@ -617,7 +641,7 @@ export default function Viewer({
           <div className="view-switch" role="group" aria-label="View">
             {(["graph", "machine"] as View[]).map((v) => (
               <button key={v} className={v === view ? "active" : ""} aria-pressed={v === view} onClick={() => onViewChange?.(v)}>
-                {v === "graph" ? "Graph" : "Machine"}
+                {VIEW_NAMES[v]}
               </button>
             ))}
           </div>
@@ -703,6 +727,8 @@ export default function Viewer({
               })}
             </tbody>
           </table>
+          {machineRun instanceof ProgramRun && <Rulebook board={board} towers={machineRun.stations.length} />}
+          {machineRun && storedReason && <p className="muted small">The steps aren't shown on the board because {storedReason}.</p>}
           <MoveLog start={logStart} end={ply} text={notes.current.cache} onPick={(i) => seek(i + 1)} />
           {showRaw && (
             <ol className="raw" ref={rawRef}>
