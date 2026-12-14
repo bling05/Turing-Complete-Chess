@@ -311,7 +311,7 @@ Coordinates are relative to a station's corridor square K = (0, 0). Station r si
 | Shields | White pawns | (−3, 2), (−3, 3), (−4, 3), (−3, 5), (−5, 4) | Stop the dock queen's other lines. |
 | Shutter 1 | White knight | closed (−1, 3), open (1, 4) | Blocks the tower's downward line. |
 | Shutter 2 | White knight | closed (−2, 3), open (−4, 4) | Blocks the dock's diagonal line. |
-| Halt queen | White queen | parked far right on row −3 | Delivers the final checkmate. |
+| Bishops | Two White bishops, on opposite colours | parked far right on row −4 | Deliver the final checkmate or stalemate. |
 | White king | — | parked far away | Makes waiting moves, as now. |
 
 Knights and pawns never attack the corridor from where they stand. That's why they're used for shutters, tubes and shields.
@@ -323,13 +323,14 @@ Every gadget below is played on the real engine in `src/sim/machine.test.ts`. Bl
 | Gadget | White moves, with Black's forced reply after each |
 |---|---|
 | Wait | White king shuffles. King swaps pocket squares. |
-| Walk right (king on P) | front walker P+2 → P+4, king → P+1; back walker P−1 → P, king → P+2; back walker P → P+1, king → P+3. New pocket {P+2, P+3}. |
-| Walk left (king on P+1) | Mirror image: back walker P−1 → P−3, king → P; front walker P+2 → P+1, king → P−1; front walker P+1 → P, king → P−2. Checked in `machine.test.ts`. |
-| Register step (+1 or −1) | Queen moves one square: (−1, 3+v) ↔ (−1, 4+v), or dock (−3, 4) ↔ (−1, 4). King swaps pocket squares. |
+| Walk right to T (king on P) | front walker P+2 → T+2, king → P+1; then the back walker chases: P−1 → P, king → P+2, and so on until the king reaches T+1. |
+| Walk left to T (king on P+1) | Mirror image: back walker P−1 → T−1, king → P; then the front walker chases the king left. |
+| Register slide | Queen slides up or down its tube in one move, (−1, 3+v) → (−1, 3+w). To or from the dock (−3, 4) it stops at (−1, 4) on the way. King swaps pocket squares after each move. A run of identical steps in the code, like `a = 84`, is one slide. |
 | Zero test (pocket {K, K+1}, king on K) | Shutter 1 opens, king → K+1. Shutter 2 opens, king → K (if the value is 0 this is a check from the dock queen). Back walker K−1 → K−3, king → **K−1 if zero, K+1 if not**. |
 | Zero test, tidy if zero | front walker K+2 → K, king → K−2; shutter 2 closes, king → K−1; shutter 1 closes, king → K−2. Pocket is now {K−2, K−1}. |
 | Zero test, tidy if not zero | shutter 1 closes, king → K; back walker K−3 → K−1, king → K+1; shutter 2 closes, king → K. Pocket {K, K+1}. |
-| Halt (king on P) | Halt queen slides along row −3 to P+6, king → P+1; queen moves up to (P+6, 0), checking along the corridor. Checkmate. |
+| Halt (king on P) | First bishop dives down-left to where its diagonal reaches P, checking; king → P+1. Second bishop does the same for P+1. The pocket squares are opposite colours, so each bishop covers one. Checkmate. |
+| Stalemate (king on P) | Only the second bishop dives, covering P+1 without check. |
 
 Why the zero test is honest: White's three moves are the same whatever the value. If the value is 0, the dock queen's diagonal hits K+1, so the king must go left. Otherwise the tower queen's column hits K−1, so the king must go right.
 
@@ -341,19 +342,19 @@ Why the zero test is honest: White's three moves are the same whatever the value
 - **0 and up only:** the station handles values 0 and up. The machine view compiles with the older "stop at 0" arithmetic. That's `subtract`, `divide`, `branch` and the `for` loop from `git show ba04d97^:src/lang/compile.ts`, kept behind an `unsigned` option, with a saturating `dec` in the machine when `program.unsigned` is set. So it has no `jneg`.
 - **When it's offered:** the view is available only when the unsigned run and the normal run end with the same user variables, and the run fits the move limit. Today that's addition, doubling, divisible by 3, GCD and golden ratio. The circle needs real negatives, and square root and π are too long, so those stay Graph only.
 
-Measured plies with stations 8 apart, after arranging towers so registers used together sit close: addition 531, divisible by 3 23k, doubling 28k, GCD 246k, golden ratio 939k, circle 2.6M. Square root (5.2M) and π (6.1M) are over the 3M limit.
+Measured plies with the chase walk, tower ordering and slides: addition 379, doubling 19k, GCD 161k, golden ratio 620k, circle 1.64M, square root 3.40M, π 3.88M. All fit the 5M limit.
 
 **Added after milestone 11:**
 
 - **Negative numbers:** a register that goes below zero gets a second, downward tower beside its first. Value = up − down, and at most one queen is off its dock. "Is it zero?" tests the up tower, then the down one. "Is it below zero?" tests the down tower. The unsigned compile is still used when it gives the same answers, since it's shorter.
 - **Tower order:** pairwise swaps minimise the king's total walk, weighted by how often the program goes from one register to another.
-- **Stalemate ending:** `stalemate()` and `checkmate()` end a program. The machine's front walker steps to pocket + 1; the graph prison's rook at (2, −4) steps to (1, −4). Divisible by 3 uses it to answer yes or no.
+- **Stalemate ending:** `stalemate()` and `checkmate()` end a program. The machine's second bishop covers pocket + 1; the graph prison's rook at (2, −4) steps to (1, −4). Divisible by 3 uses it to answer yes or no.
 
 ### Labelled parts and operations
 
 The circuit style allows a **Parts** layer, on by default, that outlines and names every part of the machine:
 
-- **Outlines:** each tower ("register a = 5"), each station's zero test, the corridor, the walkers ("carriage"), the fences and the halt queen.
+- **Outlines:** each tower ("register a = 5"), each station's zero test, the corridor, the walkers ("carriage"), the fences and the bishops.
 - **Active part:** the part doing the current gadget glows: walking, stepping a register or testing.
 - **Operations:** the compiler records which operation each instruction belongs to. Examples: "add b into a", "copy", "clear", "compare a with b", "divide by 3", "multiply". It keeps a stack in `compile.ts` while it emits code. While an operation runs, one outline spans the towers it touches, with its name. For example, `a += b` outlines towers a and b and the corridor between them, labelled "add b into a". This shows registers acting together like an adder, even though underneath it's the king carrying one unit at a time.
 - **Rays:** a second layer draws the queen's line during a zero test, so you can see which way it blocks.

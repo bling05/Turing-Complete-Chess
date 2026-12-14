@@ -34,7 +34,7 @@ export function registerValue(run: MachineRun, board: Board, reg: string): numbe
   return towerValue(board, run.station(reg)!) - (down === undefined ? 0 : towerValue(board, down));
 }
 
-// Every gadget: the fences, all the towers and the halt queen.
+// Every gadget: the fences, all the towers and the bishops.
 export function machineBounds(run: MachineRun): Bounds {
   const top = Math.max(...run.stage.highest.map(tubeTop));
   return { minX: FENCE_X - 1, maxX: stationX(run.stations.length) + 9, minY: WALKER_ROW - 4, maxY: top + 1 };
@@ -60,6 +60,9 @@ export function machineParts(run: MachineRun, board: Board, ply: number, { parts
     const open2 = board.get(k - 4, 4)?.kind === "n";
     if (value > 0 && open1) lines.push({ from: { x: k - 1, y: 3 + value }, to: { x: k - 1, y: 0 }, color: RAY });
     if (value === 0 && open2) lines.push({ from: { x: k + queenOffset(0)[0], y: 4 }, to: { x: k + 1, y: 0 }, color: RAY });
+  }
+  if (rays) {
+    for (const { from, to } of run.stage.shots) if (board.get(from.x, from.y)?.kind === "b") lines.push({ from, to, color: RAY });
   }
   if (!parts) return { outlines, rays: lines };
 
@@ -119,9 +122,11 @@ export function machineParts(run: MachineRun, board: Board, ply: number, { parts
   const last = stationX(run.stations.length - 1);
   outlines.push({ minX: -6, maxX: last + 3, minY: 0, maxY: 0, color: "rgba(40, 38, 35, 0.35)" });
   outlines.push({ minX: FENCE_X, maxX: FENCE_X, minY: -1, maxY: 1, label: "fences", color: PART });
-  const halt = board.occupied("row", WALKER_ROW).find((x) => board.get(x, WALKER_ROW)?.kind === "q");
-  if (halt !== undefined) {
-    outlines.push({ minX: halt, maxX: halt, minY: WALKER_ROW, maxY: WALKER_ROW, label: "halt", color: gadget?.kind === "halt" ? ACTIVE : PART, glow: gadget?.kind === "halt" });
+  const [first, second] = run.stage.bishops;
+  const parked = board.get(first.x, first.y)?.kind === "b" || board.get(second.x, second.y)?.kind === "b";
+  if (parked) {
+    const halting = gadget?.kind === "halt";
+    outlines.push({ minX: first.x, maxX: second.x, minY: first.y, maxY: first.y, label: "bishops", color: halting ? ACTIVE : PART, glow: halting });
   }
   return { outlines, rays: lines };
 }

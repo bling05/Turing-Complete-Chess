@@ -9,6 +9,7 @@ export const STATION_GAP = 8;
 export const FENCE_X = -24;
 const WHITE_KING = { x: FENCE_X, y: -20 };
 export const WALKER_ROW = -3;
+export const BISHOP_ROW = -4;
 const DOCK: Offset = [-3, 4];
 const SHUTTER_1 = { closed: [-1, 3] as Offset, open: [1, 4] as Offset };
 const SHUTTER_2 = { closed: [-2, 3] as Offset, open: [-4, 4] as Offset };
@@ -38,7 +39,10 @@ export class MachineStage {
   // Moves played, which a dry run counts without a board.
   plies = 0;
   private kingX = 0;
-  private haltQueen: Square;
+  // Two bishops on squares of opposite colours, waiting to end the game.
+  readonly bishops: [Square, Square];
+  // Where the bishops land and the corridor square each one hits.
+  readonly shots: { from: Square; to: Square }[] = [];
 
   constructor(
     readonly highest: number[],
@@ -47,7 +51,11 @@ export class MachineStage {
   ) {
     const b = this.board;
     this.values = highest.map(() => 0);
-    this.haltQueen = { x: stationX(highest.length) + 8, y: WALKER_ROW };
+    const parked = stationX(highest.length) + 8;
+    this.bishops = [
+      { x: parked, y: BISHOP_ROW },
+      { x: parked + 1, y: BISHOP_ROW },
+    ];
     if (dry) return;
     b.set(FENCE_X, 1, W("r"));
     b.set(FENCE_X, -1, W("r"));
@@ -55,7 +63,7 @@ export class MachineStage {
     b.set(-1, WALKER_ROW, W("r"));
     b.set(2, WALKER_ROW, W("r"));
     b.set(0, 0, { color: "b", kind: "k" });
-    b.set(this.haltQueen.x, this.haltQueen.y, W("q"));
+    for (const { x, y } of this.bishops) b.set(x, y, W("b"));
     highest.forEach((high, station) => {
       const at = (dx: number, dy: number, piece: Piece) => b.set(stationX(station) + dx, dy, piece);
       const top = tubeTop(high);
@@ -152,13 +160,22 @@ export class MachineStage {
     this.pocket = target;
   }
 
-  // Moves the register's queen one square up or down its tube.
   step(station: number, delta: 1 | -1) {
+    this.slide(station, this.values[station] + delta);
+  }
+
+  // Slides the register's queen up or down its tube in one move. To or from
+  // the dock it stops at 1 on the way, since the dock is off the tube's line.
+  slide(station: number, value: number) {
+    const from = this.values[station];
+    if (from === value) return;
     this.walkTo(station);
-    const value = this.values[station];
     this.begin("step", station);
-    this.play(this.at(station, queenOffset(value)), this.at(station, queenOffset(value + delta)), this.otherPocketSquare());
-    this.values[station] = value + delta;
+    const stops = [from, ...(from === 0 && value > 1 ? [1] : []), ...(value === 0 && from > 1 ? [1] : []), value];
+    for (let i = 1; i < stops.length; i++) {
+      this.play(this.at(station, queenOffset(stops[i - 1])), this.at(station, queenOffset(stops[i])), this.otherPocketSquare());
+    }
+    this.values[station] = value;
   }
 
   // Opens both shutters and frees the square left of the pocket. The queen's
@@ -187,21 +204,32 @@ export class MachineStage {
     return zero;
   }
 
-  // The halt queen comes in along the walkers' row and checks along the corridor.
+  // Where a parked bishop's diagonal down-left crosses the diagonal up to corridor square x.
+  private shoot(bishop: Square, x: number): Square {
+    const d = bishop.x - bishop.y;
+    const landing = { x: (x + d) / 2, y: (x - d) / 2 };
+    this.shots.push({ from: landing, to: this.corridor(x) });
+    return landing;
+  }
+
+  // A bishop sees only one colour, and the pocket's two squares differ. The
+  // first bishop checks the king across the pocket, and the second mates it.
   halt() {
     this.kingOn("left");
     this.begin("halt");
     const p = this.pocket;
-    this.play(this.haltQueen, this.walker(p + 6), p + 1);
-    this.white(this.walker(p + 6), this.corridor(p + 6));
+    const [first, second] = this.bishops;
+    this.play(first, this.shoot(first, p), p + 1);
+    this.white(second, this.shoot(second, p + 1));
     if (this.verify && status(this.board, "b") !== "checkmate") throw new Error("expected checkmate");
   }
 
-  // The front walker steps in to cover the king's only square without checking it.
+  // One bishop covers the empty pocket square without checking the king.
   stalemate() {
     this.kingOn("left");
     this.begin("halt");
-    this.white(this.walker(this.pocket + 2), this.walker(this.pocket + 1));
+    const second = this.bishops[1];
+    this.white(second, this.shoot(second, this.pocket + 1));
     if (this.verify && status(this.board, "b") !== "stalemate") throw new Error("expected stalemate");
   }
 

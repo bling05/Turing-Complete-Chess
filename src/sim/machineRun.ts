@@ -91,6 +91,7 @@ export class MachineRun {
   private up = new Map<string, number>();
   private down = new Map<string, number>();
   readonly moveCounts: number[] = [0];
+  private targets: Set<number>;
 
   constructor(
     readonly program: Program,
@@ -101,6 +102,7 @@ export class MachineRun {
     this.stations = plan.stations;
     plan.stations.forEach(({ reg, negative }, i) => (negative ? this.down : this.up).set(reg, i));
     this.machine = initialState(program);
+    this.targets = new Set(program.instrs.flatMap((i) => ("target" in i ? [i.target] : [])));
     this.stage = new MachineStage(plan.highest, verify, dry);
   }
 
@@ -142,15 +144,23 @@ export class MachineRun {
       machine.steps++;
       machine.pc = yes ? instr.target : machine.pc + 1;
       if (machine.pc >= program.instrs.length) machine.halted = true;
-    } else {
-      const before = "reg" in instr ? machine.regs[instr.reg] : 0;
-      step(program, machine);
-      if ("reg" in instr && machine.regs[instr.reg] !== before) {
-        const delta = machine.regs[instr.reg] > before ? 1 : -1;
-        const below = before < 0 || (before === 0 && delta < 0);
-        if (below) stage.step(this.down.get(instr.reg)!, delta > 0 ? -1 : 1);
-        else stage.step(this.up.get(instr.reg)!, delta);
+    } else if (instr.op === "inc" || instr.op === "dec") {
+      // A run of the same step, like the 84 steps of `a = 84`, is one slide.
+      const { op, reg } = instr;
+      do step(program, machine);
+      while (!machine.halted && !this.targets.has(machine.pc) && program.instrs[machine.pc].op === op && (program.instrs[machine.pc] as { reg?: string }).reg === reg);
+      const after = machine.regs[reg];
+      const up = this.up.get(reg)!;
+      const down = this.down.get(reg);
+      if (after < 0) {
+        stage.slide(up, 0);
+        stage.slide(down!, -after);
+      } else {
+        if (down !== undefined) stage.slide(down, 0);
+        stage.slide(up, after);
       }
+    } else {
+      step(program, machine);
     }
     if (machine.halted) {
       if (machine.stalemate) stage.stalemate();

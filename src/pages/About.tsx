@@ -27,7 +27,7 @@ export default function About() {
       <p>The Machine view lays the same program out like a circuit.</p>
       <p>Each variable is a White queen in a tube of pawns, and her height is its value.</p>
       <p>The Black king walks along a corridor below the towers, boxed in by two rooks that act as a carriage.</p>
-      <p>Adding or taking away 1 moves a queen one square.</p>
+      <p>Adding or taking away 1 moves a queen one square, and adding a fixed number like 84 slides her there in one move.</p>
       <p>
         To check for zero, two knights step aside. If the queen is at the bottom, her line covers the king's right, so it must step left.
         Otherwise her line covers its left, so it must step right.
@@ -36,6 +36,8 @@ export default function About() {
       <p>A variable that goes below zero gets a second tower that counts down.</p>
       <p>Checking for "below zero" works like the zero test, on that second tower.</p>
       <p>The towers are arranged so variables used together sit close, which keeps the king's walks short.</p>
+      <p>Multiplying, dividing and comparing are all loops of these same steps.</p>
+      <p>At the end, two bishops dive in from the right. Each covers one of the king's two squares, so it's checkmate. For stalemate(), only one comes.</p>
       <p>It's offered for programs that aren't too long to play.</p>
 
       <h2>The honest version</h2>

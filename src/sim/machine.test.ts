@@ -117,6 +117,15 @@ describe("programs on the machine", () => {
     }
   });
 
+  it("slides a queen once for a constant", () => {
+    const run = playMachine("a = 40\nb = 3\na -= 50\na += 15\nwhile b > 0:\n    b -= 1\n    a -= 1");
+    expect(run.machine.regs.a).toBe(2);
+    const { gadgets, plies } = run.stage;
+    const sliding = gadgets.reduce((sum, g, i) => sum + (g.kind === "step" ? (gadgets[i + 1]?.start ?? plies) - g.start : 0), 0);
+    expect(sliding).toBeLessThan(40);
+    checkEnd(run);
+  });
+
   it("ends in stalemate when the program says so", () => {
     for (const [n, ending] of [[21, "checkmate"], [20, "stalemate"]] as const) {
       const run = playMachine(`n = ${n}\nwhile n >= 3:\n    n -= 3\nif n == 0:\n    checkmate()\nelse:\n    stalemate()`);
