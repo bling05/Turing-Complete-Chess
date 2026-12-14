@@ -40,6 +40,21 @@ type Props = {
 };
 
 const format = (n: number) => n.toLocaleString("en-US");
+const SPARK_POINTS = 48;
+
+// A small line of one variable's history up to `end`.
+function Sparkline({ history, index, end }: { history: number[][]; index: number; end: number }) {
+  const count = Math.min(end + 1, SPARK_POINTS);
+  const values = Array.from({ length: count }, (_, i) => history[Math.round((i * end) / Math.max(count - 1, 1))][index]);
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+  const points = values.map((v, i) => `${(i / Math.max(count - 1, 1)) * 60},${16 - ((v - low) / Math.max(high - low, 1)) * 14}`);
+  return (
+    <svg className="sparkline" viewBox="0 0 60 18" aria-hidden="true">
+      <polyline points={points.join(" ")} />
+    </svg>
+  );
+}
 
 export default function Viewer({
   program,
@@ -268,7 +283,7 @@ export default function Viewer({
           heat={layers.heat ? heatUpTo(ply) : undefined}
           label={stepLabel}
           highlights={highlights}
-          follow={playing && !autoFit ? board.kings.b : undefined}
+          follow={(playing || atEnd) && !autoFit ? board.kings.b : undefined}
           fit={autoFitView ?? fit}
           flashUntil={endedAt ? endedAt + FLASH_MS : 0}
           scale={scale ?? (compact ? 10 : 24)}
@@ -347,6 +362,9 @@ export default function Viewer({
                   <tr key={name} className={axis >= 0 ? "plotted" : ""}>
                     <td>{name}</td>
                     <td>{format(values[i])}</td>
+                    <td>
+                      <Sparkline history={timeline.values} index={i} end={atEnd ? timeline.values.length - 1 : Math.max(step - 1, 0)} />
+                    </td>
                     <td className="muted">
                       {axis === 0 ? (
                         "king column ÷ " + UNIT

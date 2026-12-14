@@ -505,6 +505,19 @@ main.full {
   color: var(--bad);
 }
 
+.sparkline {
+  display: block;
+  width: 4rem;
+  height: 1.2rem;
+}
+
+.sparkline polyline {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
 .gauge {
   display: inline-block;
   width: 7rem;
