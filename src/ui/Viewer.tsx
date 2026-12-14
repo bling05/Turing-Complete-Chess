@@ -13,7 +13,7 @@ import Visual, { ArrayBars, NEEDS, type VisualKind } from "./Visual";
 import Rulebook from "./Rulebook";
 import { graphRole, machineRole } from "./pieceRoles";
 import { playSound, unlockSound, type Sound } from "./sounds";
-import { endBounds, machineBounds, machineParts, machineStart, registerValue } from "./machineParts";
+import { endBounds, machineBounds, machineClose, machineParts, machineStart, registerValue } from "./machineParts";
 
 const SPEEDS = [1, 4, 16, 64, 256, 1024, 4096, 16384, 65536];
 const FLASH_MS = 1600;
@@ -473,19 +473,19 @@ export default function Viewer({
       return;
     }
     setUserCamera(false);
-    // Small viewers hold still and show every tower, since following the king
+    // Small viewers hold still, since following the king
     // jumps around. They open close up if the board is being assembled.
-    const towers = opening ? (rootRef.current!.clientWidth < NARROW ? 2 : 4) : compact ? Infinity : 6;
-    const start = machineStart(machineRun, towers);
+    const width = rootRef.current!.clientWidth;
+    const start = compact && !opening ? machineClose(machineRun, width) : machineStart(machineRun, opening ? (width < NARROW ? 2 : 4) : 6);
     setFit({ ...start, maxY: opening ? OPENING_TOP : start.maxY, key: performance.now(), glide: edited && build ? GLIDE_MS : 0 });
   }, [timeline, compact, seenKey]);
 
-  // A small viewer pulls back to every tower as the last pieces land.
+  // A small viewer pulls back a little as the last pieces land.
   useEffect(() => {
     if (!opening || !build || !machineRun) return;
     const left = build.end - performance.now();
     const pullBack = setTimeout(() => {
-      if (!userCamera) setFit({ ...machineStart(machineRun, Infinity), key: performance.now(), glide: GLIDE_MS });
+      if (!userCamera) setFit({ ...machineClose(machineRun, rootRef.current!.clientWidth), key: performance.now(), glide: GLIDE_MS });
     }, left - GLIDE_MS);
     const done = setTimeout(() => setOpened(build), left);
     return () => {

@@ -31,6 +31,7 @@ export function registerValue(run: MachineRun, board: Board, reg: string): numbe
 // With the program on the board, the view opens on the last few towers and the first few steps.
 const START_ROOMS = 8;
 const START_TOWERS_WIDTH = 24;
+const CLOSE_TOWER_WIDTH = 115;
 
 function cardText(run: ProgramRun, card: Card): string {
   const name = "tower" in card ? displayName(run.stations[card.tower - 1].reg) : "";
@@ -94,6 +95,16 @@ export function machineStart(run: MachineRun, towers = 6): Bounds {
     return { minX: Math.max(-6, program - START_TOWERS_WIDTH), maxX: program + rooms * ROOM_WIDTH - 1, minY: WALKER_ROW - 3, maxY: 19 };
   }
   return { minX: -7, maxX: Math.min(stationX(run.stations.length - 1) + 3, stationX(towers - 1)), minY: WALKER_ROW - 3, maxY: 19 };
+}
+
+// As many towers as fit in `width` pixels with the pieces still visible. One
+// or two are cut off on the right. If more have to go, it shows the middle
+// ones, where the king spends most of his time.
+export function machineClose(run: MachineRun, width: number): Bounds {
+  const all = run.stations.length;
+  const towers = Math.min(Math.max(Math.floor(width / CLOSE_TOWER_WIDTH), 3), all);
+  const first = all - towers <= 2 ? 0 : Math.ceil((all - towers) / 2);
+  return { ...machineStart(run), minX: stationX(first) - 6, maxX: stationX(first + towers - 1) + 2 };
 }
 
 type Options = { parts: boolean; rays: boolean; pc?: number };
