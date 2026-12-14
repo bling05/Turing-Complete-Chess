@@ -185,6 +185,12 @@ export default function Viewer({
     return result;
   }, [board, ply, showForced]);
 
+  const highlights = useMemo(() => {
+    const last = timeline.moves[ply - 1];
+    const lastMove: Highlight[] = last ? [last.from, last.to].map((square) => ({ ...square, color: "rgba(155, 199, 0, 0.41)", shape: "fill" })) : [];
+    return [...lastMove, ...(forcedHighlights ?? [])];
+  }, [timeline, ply, forcedHighlights]);
+
   const trailBounds = useRef({ upTo: -1, minX: 0, maxX: 0, minY: 0, maxY: 0, timeline });
   const boundsUpTo = (end: number): Bounds => {
     let b = trailBounds.current;
@@ -261,7 +267,7 @@ export default function Viewer({
           graph={layers.grid || layers.axes || layers.heat ? { unit: UNIT, grid: layers.grid, axes: layers.axes ? program.plot : undefined } : undefined}
           heat={layers.heat ? heatUpTo(ply) : undefined}
           label={stepLabel}
-          highlights={forcedHighlights}
+          highlights={highlights}
           follow={playing && !autoFit ? board.kings.b : undefined}
           fit={autoFitView ?? fit}
           flashUntil={endedAt ? endedAt + FLASH_MS : 0}
