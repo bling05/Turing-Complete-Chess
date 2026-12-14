@@ -19,7 +19,7 @@ Left: queen towers solving the six queens puzzle, with the current guess on the 
 
 Binary search in the Playground: each item of the array is a queen tower, the chart shows the range still in play, and the move log lists every move.
 
-## How it's Turing complete
+## Turing Completeness
 
 A counter machine has a few registers that hold whole numbers, and three instructions: add 1, take away 1, and jump if a register is zero. Marvin Minsky proved in 1961 that this is enough to compute anything a Turing machine can, as long as the numbers can grow without limit.
 
