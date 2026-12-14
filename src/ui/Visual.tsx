@@ -216,7 +216,7 @@ function Path({ history, step, from = 0 }: Pick<Part, "history" | "step" | "from
   const line = points.map((v, i) => (i % 2 ? maxY - v : v - minX)).join(" ");
   const last = points.length - 2;
   return (
-    <svg className="visual" viewBox={`${-pad} ${-pad} ${maxX - minX + 2 * pad} ${maxY - minY + 2 * pad}`} aria-label="The path drawn so far">
+    <svg className="visual" viewBox={`${(maxX - minX - size) / 2 - pad} ${(maxY - minY - size) / 2 - pad} ${size + 2 * pad} ${size + 2 * pad}`} aria-label="The path drawn so far">
       <polyline points={line} fill="none" stroke={ACCENT} strokeWidth={size / 120} strokeLinejoin="round" />
       <circle cx={points[last] - minX} cy={maxY - points[last + 1]} r={size / 50} fill={GOLD} />
     </svg>
