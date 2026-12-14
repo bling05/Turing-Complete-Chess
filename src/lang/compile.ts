@@ -139,9 +139,12 @@ export function compile(source: string, { shadows = true, unsigned = false }: Co
     if (Math.abs(k) > MAX_CONSTANT) throw new LangError(line, "numbers above 100,000 aren't supported");
     if (k === 0) return;
     const name = displayName(reg);
-    operation(k > 0 ? `add ${k} to ${name}` : `take ${-k} from ${name}`, () => {
+    const steps = () => {
       for (let i = 0; i < Math.abs(k); i++) once(k > 0 ? "inc" : "dec", reg);
-    });
+    };
+    // Inside a bigger operation, adding a constant is just part of it.
+    if (opStack.length) steps();
+    else operation(k > 0 ? `add ${k} to ${name}` : `take ${-k} from ${name}`, steps);
     if (code.length > MAX_INSTRUCTIONS) throw new LangError(line, "the program is too big");
   }
 
@@ -210,7 +213,7 @@ export function compile(source: string, { shadows = true, unsigned = false }: Co
 
   // dst += k * src, leaving src as it was.
   function copyInto(src: string, dst: string, k: number) {
-    const times = Math.abs(k) === 1 ? "" : `${Math.abs(k)} × `;
+    const times = Math.abs(k) === 1 ? "" : `${Math.abs(k)} Ã— `;
     operation(`${k < 0 ? "take" : "add"} ${times}${displayName(src)} ${k < 0 ? "from" : "into"} ${displayName(dst)}`, () => {
       const t = alloc();
       drain(src, [[dst, k], [t, 1]]);

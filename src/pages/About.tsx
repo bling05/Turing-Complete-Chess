@@ -23,10 +23,22 @@ export default function About() {
         the king is. That is enough to run any counter-machine program, which is a known Turing complete model.
       </p>
 
+      <h2>Machine view</h2>
+      <p>The Machine view lays the same program out like a circuit.</p>
+      <p>Each variable is a White queen in a tube of pawns, and her height is its value.</p>
+      <p>The Black king walks along a corridor below the towers, boxed in by two rooks that act as a carriage.</p>
+      <p>Adding or taking away 1 moves a queen one square.</p>
+      <p>
+        To check for zero, two knights step aside. If the queen is at the bottom, her line covers the king's right, so it must step left.
+        Otherwise her line covers its left, so it must step right.
+      </p>
+      <p>White plays the same three moves either way, so the position decides which way the program goes.</p>
+      <p>It only uses numbers 0 and up, so it's offered for programs that never go below zero and aren't too long.</p>
+
       <h2>The honest version</h2>
       <p>
         White's moves are scripted by the program, and every Black move is forced. Nobody is choosing good moves; the
-        rules of chess just leave no other choice. The tests check every move of every example: each is legal, and each Black move is the only one it had.
+        rules of chess just leave no other choice. In the Machine view, every zero check is also decided by the position. The tests check every move of every example: each is legal, and each Black move is the only one it had.
       </p>
 
       <h2>The language</h2>

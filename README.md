@@ -10,6 +10,7 @@ White's moves are scripted by the program, and every Black move is forced. When 
 
 - Python-style code editor with whole numbers, including negatives
 - Examples: addition, doubling, divisibility, the golden ratio, GCD, square root search, a circle and π by area
+- A Machine view where each variable is a queen in a tower and the board decides every zero test
 - Layers for a unit grid, axis labels, a heat map and the running line of code
 - Playback from 1 to 65,536 moves per second
 - Shareable links for your own programs

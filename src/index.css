@@ -441,6 +441,41 @@ main.full {
   min-width: 5.5rem;
 }
 
+.view-switch {
+  display: flex;
+}
+
+.view-switch button {
+  border-radius: 0;
+}
+
+.view-switch button:first-child {
+  border-radius: 4px 0 0 4px;
+}
+
+.view-switch button:last-child {
+  border-left: none;
+  border-radius: 0 4px 4px 0;
+}
+
+.view-switch button.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.views {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.views span {
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.8rem;
+}
+
 .layers {
   position: relative;
 }

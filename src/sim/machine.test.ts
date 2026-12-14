@@ -73,6 +73,8 @@ describe("programs on the machine", () => {
   it("is offered for the logic examples", () => {
     const offered = examples.filter((e) => machineProgram(e.source).program).map((e) => e.id);
     expect(offered).toEqual(["addition", "doubling", "divisible-by-3", "golden-ratio", "gcd"]);
+    expect(examples.filter((e) => e.views.includes("machine")).map((e) => e.id)).toEqual(offered);
+    for (const e of examples) expect(e.views).toContain(e.opens);
   });
 
   it.each(examples.filter((e) => machineProgram(e.source).program).map((e) => [e.id, e.source]))(
@@ -93,5 +95,27 @@ describe("programs on the machine", () => {
       "a = 7\nb = 3\nc = a * b\nif c >= 21 and a != b:\n    c = c - a - b",
     ];
     for (const source of sources) checkEnd(playMachine(source));
+  });
+});
+
+describe("machine timeline", () => {
+  it("steps the shared board forward and back to any move", async () => {
+    const { Timeline } = await import("./timeline");
+    const source = examples.find((e) => e.id === "divisible-by-3")!.source;
+    const timeline = new Timeline(machineProgram(source).program!, "machine");
+    while (!timeline.finished) timeline.extend(50);
+    const total = timeline.moves.length;
+    const replay = (ply: number) => {
+      const board = new MachineRun(timeline.program).stage.board;
+      for (let i = 0; i < ply; i++) board.move(timeline.moves[i]);
+      return board;
+    };
+    for (const ply of [0, 5, 4000, 3990, 12000, 1, total, total - 3]) {
+      const board = timeline.boardAt(ply);
+      expect(board.pieces().sort((a, b) => a.x - b.x || a.y - b.y)).toEqual(replay(ply).pieces().sort((a, b) => a.x - b.x || a.y - b.y));
+    }
+    const at = timeline.boardAt(100).kings.b!.x;
+    expect(timeline.peek(total, (b) => status(b, "b"))).toBe("checkmate");
+    expect(timeline.boardAt(100).kings.b!.x).toBe(at);
   });
 });

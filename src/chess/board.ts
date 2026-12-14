@@ -123,6 +123,14 @@ export class Board {
     return result;
   }
 
+  // Pieces inside a rectangle, without collecting the whole board.
+  *piecesIn(minX: number, maxX: number, minY: number, maxY: number): Generator<Placed> {
+    for (const [x, column] of this.columns) {
+      if (x < minX || x > maxX) continue;
+      for (const placed of column.values()) if (placed && placed.y >= minY && placed.y <= maxY) yield placed;
+    }
+  }
+
   clone(): Board {
     const copy = new Board();
     for (const [x, column] of this.columns) {

@@ -10,6 +10,11 @@ export type Guide = { from: Square; to: Square; color: string };
 export type Graph = { unit: number; grid: boolean; axes?: string[] };
 // How many moves the king spent in each unit cell, keyed "x,y".
 export type Heat = { cells: Map<string, number>; max: number };
+// A labelled box around squares minX..maxX by minY..maxY.
+// A glowing outline is tinted inside; a bold one is drawn solid.
+export type Outline = Bounds & { label?: string; color: string; glow?: boolean; bold?: boolean; labelAt?: "top" | "bottom" | "inside" };
+// A line of attack, drawn from the centre of one square to another.
+export type Ray = { from: Square; to: Square; color: string };
 
 type Props = {
   board: Board;
@@ -19,6 +24,8 @@ type Props = {
   guides?: Guide[];
   graph?: Graph;
   heat?: Heat;
+  outlines?: Outline[];
+  rays?: Ray[];
   label?: string;
   follow?: Square;
   fit?: Bounds & { key: number };
@@ -82,7 +89,7 @@ export default function BoardView(props: Props) {
 
     function draw() {
       frame = 0;
-      const { board, highlights = [], trail, guides = [], graph, heat, label, follow, flashUntil = 0 } = propsRef.current;
+      const { board, highlights = [], trail, guides = [], graph, heat, outlines = [], rays = [], label, follow, flashUntil = 0 } = propsRef.current;
       const { width, height } = canvas.getBoundingClientRect();
       const ratio = window.devicePixelRatio || 1;
       if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
@@ -138,6 +145,14 @@ export default function BoardView(props: Props) {
           ctx.fillStyle = `rgba(245, 150, 40, ${0.15 + (0.6 * Math.log(count + 1)) / top})`;
           ctx.fillRect(sx, sy, size, size);
         }
+      }
+
+      const box = (o: Bounds) => ({ left: screenX(o.minX), right: screenX(o.maxX + 1), top: screenY(o.maxY), bottom: screenY(o.minY - 1) });
+      for (const o of outlines) {
+        if (!o.glow) continue;
+        const { left, right, top, bottom } = box(o);
+        ctx.fillStyle = o.color.replace(/[\d.]+\)$/, "0.16)");
+        ctx.fillRect(left, top, right - left, bottom - top);
       }
 
       const pixelsPerUnit = graph ? graph.unit * s : 0;
@@ -229,9 +244,45 @@ export default function BoardView(props: Props) {
           }
         }
       } else {
-        for (const { x, y, piece } of board.pieces()) {
-          if (x >= minX && x <= maxX && y >= minY && y <= maxY) drawPiece(x, y, piece.color, undefined);
-        }
+        for (const { x, y, piece } of board.piecesIn(minX, maxX, minY, maxY)) drawPiece(x, y, piece.color, undefined);
+      }
+
+      ctx.lineCap = "round";
+      for (const ray of rays) {
+        ctx.strokeStyle = ray.color;
+        ctx.lineWidth = Math.min(Math.max(s * 0.14, 2), 6);
+        ctx.beginPath();
+        ctx.moveTo(screenX(ray.from.x + 0.5), screenY(ray.from.y - 0.5));
+        ctx.lineTo(screenX(ray.to.x + 0.5), screenY(ray.to.y - 0.5));
+        ctx.stroke();
+        ctx.fillStyle = ray.color;
+        ctx.beginPath();
+        ctx.arc(screenX(ray.to.x + 0.5), screenY(ray.to.y - 0.5), Math.min(Math.max(s * 0.22, 4), 10), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.font = "12px ui-monospace, Consolas, monospace";
+      ctx.textBaseline = "middle";
+      for (const o of outlines) {
+        const { left, right, top, bottom } = box(o);
+        if (right < 0 || left > width || bottom < 0 || top > height) continue;
+        ctx.strokeStyle = o.color;
+        ctx.lineWidth = o.glow || o.bold ? 2.5 : 1.5;
+        ctx.setLineDash(o.glow || o.bold ? [] : [5, 4]);
+        ctx.strokeRect(left, top, right - left, bottom - top);
+        ctx.setLineDash([]);
+        const w = o.label ? ctx.measureText(o.label).width + 10 : 0;
+        if (!o.label || right - left < w * 0.6) continue;
+        const lx = Math.min(Math.max((left + right) / 2, w / 2 + 4, left + w / 2), width - w / 2 - 4, right - w / 2);
+        const inside = Math.min(Math.max(top + 14, 14), bottom - 14, height - 14);
+        const ly = o.labelAt === "top" ? top - 11 : o.labelAt === "inside" ? inside : bottom + 11;
+        ctx.fillStyle = o.glow || o.bold ? o.color : "rgba(22, 21, 18, 0.85)";
+        ctx.beginPath();
+        ctx.roundRect(lx - w / 2, ly - 9, w, 18, 4);
+        ctx.fill();
+        ctx.fillStyle = o.glow || o.bold ? "#161512" : "#e8e6e3";
+        ctx.textAlign = "center";
+        ctx.fillText(o.label, lx, ly + 0.5);
       }
 
       function tag(text: string, x: number, y: number) {

@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { inCheck, isAttacked, legalMoves } from "../chess/rules";
 import { formatProgram, type Program } from "../lang/machine";
+import { MachineRun } from "../sim/machineRun";
 import { UNIT } from "../sim/stage";
-import { Timeline } from "../sim/timeline";
+import { Timeline, type View } from "../sim/timeline";
 import BoardView, { type Bounds, type Guide, type Heat, type Highlight } from "./BoardView";
 import Confetti from "./Confetti";
+import { machineBounds, machineParts, towerValue } from "./machineParts";
 
 const SPEEDS = [1, 4, 16, 64, 256, 1024, 4096, 16384, 65536];
 const FLASH_MS = 1600;
@@ -17,13 +19,23 @@ const LAYERS = {
   grid: "Unit grid",
   axes: "Axis labels",
   heat: "Heat map",
+  parts: "Parts",
+  rays: "Rays",
   step: "Code line",
   forced: "Why moves are forced",
 };
 type Layer = keyof typeof LAYERS;
+const VIEW_LAYERS: Record<View, Layer[]> = {
+  graph: ["trail", "grid", "axes", "heat", "step", "forced"],
+  machine: ["parts", "rays", "step", "forced"],
+};
 
 type Props = {
   program: Program;
+  // The same code compiled for the machine view, when it can run there.
+  machine?: Program;
+  view?: View;
+  onViewChange?: (view: View) => void;
   // The code the program was compiled from, for the code line layer.
   source?: string;
   autoplay?: boolean;
@@ -57,7 +69,10 @@ function Sparkline({ history, index, end }: { history: number[][]; index: number
 }
 
 export default function Viewer({
-  program,
+  program: graphProgram,
+  machine,
+  view: requestedView = "graph",
+  onViewChange,
   source,
   autoplay = false,
   initialSpeed = 64,
@@ -70,7 +85,10 @@ export default function Viewer({
   readout,
   onLine,
 }: Props) {
-  const timeline = useMemo(() => new Timeline(program), [program]);
+  const view = machine ? requestedView : "graph";
+  const program = view === "machine" ? machine! : graphProgram;
+  const timeline = useMemo(() => new Timeline(program, view), [program, view]);
+  const machineRun = timeline.run instanceof MachineRun ? timeline.run : undefined;
   const [requestedPly, setPly] = useState(0);
   // A new program can render once before the reset below, with a move number past its end.
   const ply = Math.min(requestedPly, timeline.moves.length);
@@ -85,9 +103,12 @@ export default function Viewer({
     grid: false,
     axes: false,
     heat: false,
+    parts: true,
+    rays: true,
     step: false,
     forced: false,
   });
+  const shown = (layer: Layer) => layers[layer] && VIEW_LAYERS[view].includes(layer);
   const showForced = layers.forced;
   const layersRef = useRef<HTMLDetailsElement>(null);
 
@@ -179,7 +200,7 @@ export default function Viewer({
   const blackChoices = useMemo(() => {
     const before = ply % 2 === 0 ? ply - 1 : ply - 2;
     if (before < 1) return undefined;
-    return legalMoves(timeline.boardAt(before), "b").length;
+    return timeline.peek(before, (b) => legalMoves(b, "b").length);
   }, [timeline, ply]);
 
   const forcedHighlights = useMemo(() => {
@@ -240,12 +261,18 @@ export default function Viewer({
 
   const sourceLines = useMemo(() => source?.split("\n"), [source]);
   const stepLabel = useMemo(() => {
-    if (!layers.step || pc === undefined) return undefined;
+    if (!shown("step") || pc === undefined) return undefined;
     const text = line && sourceLines?.[line - 1]?.trim();
     return text || formatProgram(program)[pc]?.trim();
-  }, [layers.step, pc, line, sourceLines, program]);
+  }, [layers.step, view, pc, line, sourceLines, program]);
 
-  const fitToTrail = () => setFit({ ...boundsUpTo(ply), key: performance.now() });
+  const fitToTrail = () => setFit({ ...(machineRun ? machineBounds(machineRun, board) : boundsUpTo(ply)), key: performance.now() });
+
+  useEffect(() => {
+    if (machineRun) setFit({ ...machineBounds(machineRun, machineRun.stage.board), key: performance.now() });
+  }, [machineRun]);
+
+  const parts = machineRun && machineParts(machineRun, board, ply, { parts: shown("parts"), rays: shown("rays"), pc });
 
   const autoBounds = autoFit ? boundsUpTo(ply) : undefined;
   const autoFitView = autoBounds && {
@@ -279,10 +306,12 @@ export default function Viewer({
         <BoardView
           board={board}
           version={ply}
-          trail={layers.trail ? { xs: timeline.trailX, ys: timeline.trailY, count: ply + 1 } : undefined}
-          guides={guides}
-          graph={layers.grid || layers.axes || layers.heat ? { unit: UNIT, grid: layers.grid, axes: layers.axes ? program.plot : undefined } : undefined}
-          heat={layers.heat ? heatUpTo(ply) : undefined}
+          trail={shown("trail") ? { xs: timeline.trailX, ys: timeline.trailY, count: ply + 1 } : undefined}
+          guides={view === "graph" ? guides : undefined}
+          graph={shown("grid") || shown("axes") || shown("heat") ? { unit: UNIT, grid: layers.grid, axes: layers.axes ? program.plot : undefined } : undefined}
+          heat={shown("heat") ? heatUpTo(ply) : undefined}
+          outlines={parts?.outlines}
+          rays={parts?.rays}
           label={stepLabel}
           highlights={highlights}
           follow={(playing || atEnd) && !autoFit ? board.kings.b : undefined}
@@ -291,7 +320,7 @@ export default function Viewer({
           scale={scale ?? (compact ? 10 : 24)}
         />
         <Confetti burst={endedAt} />
-        {readout && <div className="readout">{readout(namedValues)}</div>}
+        {readout && view === "graph" && <div className="readout">{readout(namedValues)}</div>}
         {checkmate && <div className="banner">Checkmate: the program finished</div>}
       </div>
 
@@ -316,11 +345,20 @@ export default function Viewer({
           ))}
         </select>
         <button onClick={fitToTrail}>Fit</button>
+        {!compact && machine && (
+          <div className="view-switch" role="group" aria-label="View">
+            {(["graph", "machine"] as View[]).map((v) => (
+              <button key={v} className={v === view ? "active" : ""} aria-pressed={v === view} onClick={() => onViewChange?.(v)}>
+                {v === "graph" ? "Graph" : "Machine"}
+              </button>
+            ))}
+          </div>
+        )}
         {!compact && (
           <details className="layers" ref={layersRef}>
             <summary>Layers</summary>
             <div className="layers-menu">
-              {(Object.keys(LAYERS) as Layer[]).map((key) => (
+              {VIEW_LAYERS[view].map((key) => (
                 <label key={key}>
                   <input type="checkbox" checked={layers[key]} onChange={(e) => setLayers({ ...layers, [key]: e.target.checked })} />
                   {LAYERS[key]}
@@ -359,7 +397,8 @@ export default function Viewer({
           <table className="variables">
             <tbody>
               {program.vars.map((name, i) => {
-                const axis = program.plot.indexOf(name);
+                const axis = view === "graph" ? program.plot.indexOf(name) : -1;
+                const station = machineRun?.station(name);
                 return (
                   <tr key={name} className={axis >= 0 ? "plotted" : ""}>
                     <td>{name}</td>
@@ -372,6 +411,10 @@ export default function Viewer({
                         "king column ÷ " + UNIT
                       ) : axis === 1 ? (
                         "king row ÷ " + UNIT
+                      ) : station !== undefined ? (
+                        <span className="gauge" title="queen's height in its tower">
+                          <span style={{ width: `${(100 * towerValue(board, station)) / Math.max(machineRun!.stage.highest[station], 1)}%` }} />
+                        </span>
                       ) : (
                         <span className="gauge" title="knight lane">
                           <span style={{ width: `${(100 * Math.abs(values[i])) / peaks.current.values[i]}%` }} />

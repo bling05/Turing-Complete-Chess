@@ -4,6 +4,8 @@ import { compile } from "../lang/compile";
 import { LangError } from "../lang/lexer";
 import type { Program } from "../lang/machine";
 import { isRaw, parseRaw } from "../lang/raw";
+import { machineProgram } from "../sim/machineRun";
+import type { View } from "../sim/timeline";
 import CodeEditor from "../ui/CodeEditor";
 import Viewer from "../ui/Viewer";
 
@@ -17,8 +19,16 @@ function decode(text: string): string {
   return new TextDecoder().decode(Uint8Array.from(binary, (c) => c.charCodeAt(0)));
 }
 
+const urlParams = () => new URLSearchParams(window.location.hash.split("?")[1]);
+
+function startingView(): View {
+  const params = urlParams();
+  if (params.get("view") === "machine" || params.get("view") === "graph") return params.get("view") as View;
+  return examples.find((e) => e.id === params.get("example"))?.opens ?? "graph";
+}
+
 function startingSource(): string {
-  const params = new URLSearchParams(window.location.hash.split("?")[1]);
+  const params = urlParams();
   const code = params.get("code");
   if (code) {
     try {
@@ -30,11 +40,13 @@ function startingSource(): string {
   return (examples.find((e) => e.id === params.get("example")) ?? examples[0]).source;
 }
 
-type Compiled = { program: Program } | { error: string; line: number };
+type Compiled = { program: Program; machine?: Program } | { error: string; line: number };
 
 function tryCompile(source: string): Compiled {
   try {
-    return { program: isRaw(source) ? parseRaw(source) : compile(source) };
+    if (isRaw(source)) return { program: parseRaw(source) };
+    const program = compile(source);
+    return { program, machine: machineProgram(source).program };
   } catch (error) {
     if (!(error instanceof LangError)) throw error;
     return { error: `Line ${error.line}: ${error.message}`, line: error.line };
@@ -46,6 +58,7 @@ export default function Playground() {
   const [compiled, setCompiled] = useState(() => tryCompile(source));
   const [runningLine, setRunningLine] = useState<number>();
   const [showRaw, setShowRaw] = useState(false);
+  const [view, setView] = useState(startingView);
   const [copied, setCopied] = useState(false);
 
   const onLine = useCallback((line: number | undefined) => setRunningLine(line), []);
@@ -59,10 +72,11 @@ export default function Playground() {
     if (!example) return;
     setSource(example.source);
     setCompiled(tryCompile(example.source));
+    setView(example.opens);
   }
 
   async function share() {
-    const url = `${window.location.origin}${window.location.pathname}#/playground?code=${encode(source)}`;
+    const url = `${window.location.origin}${window.location.pathname}#/playground?code=${encode(source)}&view=${view}`;
     await navigator.clipboard.writeText(url);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
@@ -103,7 +117,7 @@ export default function Playground() {
         </p>
       </div>
       <div className="viewer-pane">
-        {"program" in compiled ? <Viewer program={compiled.program} source={source} showRaw={showRaw} onLine={onLine} /> : <div className="empty">Fix the error to run the program.</div>}
+        {"program" in compiled ? <Viewer program={compiled.program} machine={compiled.machine} view={view} onViewChange={setView} source={source} showRaw={showRaw} onLine={onLine} /> : <div className="empty">Fix the error to run the program.</div>}
       </div>
     </div>
   );

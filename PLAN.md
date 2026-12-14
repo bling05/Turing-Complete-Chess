@@ -255,7 +255,7 @@ Each milestone ends with something that works.
 | 8 | Examples page | all v1 examples, with cards (done) |
 | 9 | Later examples | square root search (multiplying two variables), negative numbers, circle, π by area (done) |
 | 10 | Launch polish | About page, speed, README, final check on phones and tablets (done) |
-| 11 | Machine view | circuit-board view with register towers, zero-test stations and labelled parts; see section 11 |
+| 11 | Machine view | circuit-board view with register towers, zero-test stations and labelled parts; see section 11 (done) |
 
 Milestones 1 to 3 don't depend on each other much and can move quickly. Milestone 4 is where the real thinking happens.
 
@@ -280,7 +280,7 @@ Milestones 1 to 3 don't depend on each other much and can move quickly. Mileston
 - **MVP:** milestones 0 to 8, meaning the full site with the five v1 examples.
 - **Commits:** small lowercase commits pushed straight to main. GitHub Pages is turned on once the first deploy works.
 
-## 11. Machine view (next iteration)
+## 11. Machine view (done)
 
 A second way to watch a program. The Graph view shows *what* a program computes: the king's path draws the numbers. The Machine view shows *how*: the board is laid out like a circuit, every variable is a visible part, and the board itself decides every branch.
 
@@ -318,13 +318,13 @@ Knights and pawns never attack the corridor from where they stand. That's why th
 
 ### Gadgets
 
-Every gadget below was played on the real engine in a prototype (`.claude/station-prototype.test.ts.txt`). Black had exactly one legal move every turn, for values 0, 1, 2, 3 and 7. The pocket is {P, P + 1}, with walkers at P − 1 and P + 2 on row −3.
+Every gadget below is played on the real engine in `src/sim/machine.test.ts`. Black had exactly one legal move every turn, for values 0, 1, 2, 3 and 7. The pocket is {P, P + 1}, with walkers at P − 1 and P + 2 on row −3.
 
 | Gadget | White moves, with Black's forced reply after each |
 |---|---|
 | Wait | White king shuffles. King swaps pocket squares. |
 | Walk right (king on P) | front walker P+2 → P+4, king → P+1; back walker P−1 → P, king → P+2; back walker P → P+1, king → P+3. New pocket {P+2, P+3}. |
-| Walk left (king on P+1) | Mirror image: back walker P−1 → P−3, king → P; front walker P+2 → P+1, king → P−1; front walker P+1 → P, king → P−2. *Not yet run in the prototype; check it first.* |
+| Walk left (king on P+1) | Mirror image: back walker P−1 → P−3, king → P; front walker P+2 → P+1, king → P−1; front walker P+1 → P, king → P−2. Checked in `machine.test.ts`. |
 | Register step (+1 or −1) | Queen moves one square: (−1, 3+v) ↔ (−1, 4+v), or dock (−3, 4) ↔ (−1, 4). King swaps pocket squares. |
 | Zero test (pocket {K, K+1}, king on K) | Shutter 1 opens, king → K+1. Shutter 2 opens, king → K (if the value is 0 this is a check from the dock queen). Back walker K−1 → K−3, king → **K−1 if zero, K+1 if not**. |
 | Zero test, tidy if zero | front walker K+2 → K, king → K−2; shutter 2 closes, king → K−1; shutter 1 closes, king → K−2. Pocket is now {K−2, K−1}. |
@@ -341,7 +341,7 @@ Why the zero test is honest: White's three moves are the same whatever the value
 - **0 and up only:** the station handles values 0 and up. The machine view compiles with the older "stop at 0" arithmetic. That's `subtract`, `divide`, `branch` and the `for` loop from `git show ba04d97^:src/lang/compile.ts`, kept behind an `unsigned` option, with a saturating `dec` in the machine when `program.unsigned` is set. So it has no `jneg`.
 - **When it's offered:** the view is available only when the unsigned run and the normal run end with the same user variables, and the run fits the move limit. Today that's addition, doubling, divisible by 3, GCD and golden ratio. The circle needs real negatives, and square root and π are too long, so those stay Graph only.
 
-Estimated plies with stations 8 apart: addition 2k, divisible by 3 26k, doubling 80k, GCD 220k, golden ratio 1.7M, square root and π about 5M (over the 3M limit).
+Measured plies with stations 8 apart: addition 531, divisible by 3 39k, doubling 66k, GCD 351k, golden ratio 2.18M. Square root (8.3M) and π (10M) are over the 3M limit.
 
 ### Labelled parts and operations
 
