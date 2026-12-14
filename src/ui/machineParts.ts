@@ -40,9 +40,9 @@ export function machineBounds(run: MachineRun): Bounds {
   return { minX: FENCE_X - 1, maxX: stationX(run.stations.length) + 13, minY: WALKER_ROW - 4, maxY: top + 1 };
 }
 
-// A first look: up to six towers, up to a little above where the queens start.
-export function machineStart(run: MachineRun): Bounds {
-  return { minX: -7, maxX: Math.min(stationX(run.stations.length - 1) + 3, stationX(5)), minY: WALKER_ROW - 3, maxY: 19 };
+// A first look: up to `towers` towers, up to a little above where the queens start.
+export function machineStart(run: MachineRun, towers = 6): Bounds {
+  return { minX: -7, maxX: Math.min(stationX(run.stations.length - 1) + 3, stationX(towers - 1)), minY: WALKER_ROW - 3, maxY: 19 };
 }
 
 type Options = { parts: boolean; rays: boolean; pc?: number };

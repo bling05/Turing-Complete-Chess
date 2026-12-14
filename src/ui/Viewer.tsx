@@ -300,8 +300,9 @@ export default function Viewer({
   };
 
   useEffect(() => {
-    if (machineRun) setFit({ ...machineStart(machineRun), key: performance.now() });
-  }, [machineRun]);
+    // Small viewers hold still and show every tower, since following the king jumps around.
+    if (machineRun) setFit({ ...machineStart(machineRun, compact ? Infinity : 6), key: performance.now() });
+  }, [machineRun, compact]);
 
   const parts = machineRun && machineParts(machineRun, board, ply, { parts: shown("parts"), rays: shown("rays"), pc });
 
@@ -347,7 +348,7 @@ export default function Viewer({
           rays={parts?.rays}
           label={stepLabel}
           highlights={highlights}
-          follow={(compact ? playing || atEnd : following) && !autoFit ? board.kings.b : undefined}
+          follow={(compact ? !machineRun && (playing || atEnd) : following) && !autoFit ? board.kings.b : undefined}
           fit={autoFitView ?? fit}
           flashUntil={endedAt && !stalemate ? endedAt + FLASH_MS : 0}
           scale={scale ?? (compact ? 10 : 24)}
