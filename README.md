@@ -45,12 +45,8 @@ White's moves are written by the compiler, not chosen by an engine. The claim is
 - Negative numbers in the Machine view, using a second tower that counts down
 - Programs can end in checkmate or stalemate, so the game itself can answer yes or no
 - A queen that ends every program with checkmate along the king's row
-- Hover over a piece to see what it does
-- Hover over a line of code to light up its steps on the board, or over a step to find its line
 - Challenges to solve by writing your own programs
 - Save a short video of any run
-- The board assembles itself piece by piece as you edit the code, with optional sound
-- Works on phones
 
 ## Running locally
 
