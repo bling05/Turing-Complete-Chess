@@ -7,23 +7,23 @@ Write a small program and watch a chess king run it on an infinite board, using 
 White's moves are scripted by the program, and every Black move is forced. When the program finishes, Black is checkmated.
 
 <p>
-  <img src="docs/six-queens.png" alt="The Machine view solving the six queens puzzle, with queen towers for each variable and a small board showing the queens" width="60%">
-  <img src="docs/dragon-curve.png" alt="The dragon curve drawn by the Black king's path" width="35%">
+  <img src="docs/six-queens.gif" alt="The Machine view solving the six queens puzzle, with queen towers for each variable and a small board showing the queens" width="65%">
+  <img src="docs/dragon-curve.gif" alt="The dragon curve drawn by the Black king's path" width="30%">
 </p>
 
 Left: queen towers solving the six queens puzzle, with the current guess on the small board. Right: the Heighway dragon fractal, drawn by the Black king's path.
 
 <p>
-  <img src="docs/bubble-sort.png" alt="The Playground running bubble sort: the code, the array as queen towers, and a bar chart of the pair being compared" width="100%">
+  <img src="docs/bubble-sort.gif" alt="The Playground running bubble sort to checkmate: the code, the array as queen towers, and a bar chart sorting itself" width="100%">
 </p>
 
-Bubble sort in the Playground: each item of the array is a queen tower, and the chart shows the pair being compared.
+Bubble sort in the Playground: each item of the array is a queen tower, and the chart sorts itself as the king plays.
 
 ## Turing Completeness
 
 A counter machine has a few registers that hold whole numbers, and three instructions: add 1, take away 1, and jump if a register is zero. Marvin Minsky proved in 1961 that this is enough to compute anything a Turing machine can, as long as the numbers can grow without limit.
 
-This site builds a Minsky register machine out of chess:
+This site builds a Minsky register machine using the geometry of chess:
 
 1. Your program compiles to counter-machine code, which you can see with "Raw instructions".
 2. Each register is a distance on the board. In the Machine view it's a queen's height in a tower of pawns. In the Graph view the Black king's column and row hold two registers.
