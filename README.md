@@ -23,7 +23,7 @@ Bubble sort in the Playground.
 
 A counter machine has a few registers that hold whole numbers, and three instructions: add 1, take away 1, and jump if a register is zero. Marvin Minsky proved in 1961 that this is enough to compute anything a Turing machine can, as long as the numbers can grow without limit.
 
-This site builds one out of chess pieces:
+This site builds a Minsky register machine using the geometry of chess:
 
 1. Your program compiles to counter-machine code, which you can see with "Raw instructions".
 2. Each register is a distance on the board: a queen's height in the Machine view, or the Black king's column or row in the Graph view.
