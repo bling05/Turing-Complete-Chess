@@ -35,10 +35,6 @@ export default function ChallengePanel({ challenge, source }: { challenge: Chall
     <div className="challenge">
       <h2>{challenge.title}</h2>
       <p>{challenge.goal}</p>
-      <details key={challenge.id}>
-        <summary>Hint</summary>
-        <p>{challenge.hint}</p>
-      </details>
       <div className="row">
         <button className="primary" onClick={check} disabled={checking}>
           {checking ? "Checking…" : "Check"}

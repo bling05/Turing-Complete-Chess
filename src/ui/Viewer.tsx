@@ -32,9 +32,6 @@ const GRAPH_START = 11;
 // Faster than this, single moves are too quick to slide or to hear.
 const MAX_SINGLE_SPEED = 16;
 const SLIDE_MS = 220;
-// The last move waits a beat, then plays at this pace whatever the speed.
-const LAST_HOLD_MS = 800;
-const LAST_SLIDE_MS = 500;
 const SOUND_KEY = "sound";
 // A clip plays the whole run in about this long, then stays on the ending for a bit.
 const CLIP_SECONDS = 10;
@@ -230,8 +227,6 @@ export default function Viewer({
     return () => document.removeEventListener("pointerdown", close);
   }, []);
   const plyRef = useRef(0);
-  // When the wait before the last move, or the move itself, is over.
-  const lastMoveTimer = useRef(0);
   // Nothing has been skipped since the first move.
   const unbroken = useRef(true);
   const [slide, setSlide] = useState<Slide & { ply: number }>();
@@ -344,41 +339,24 @@ export default function Viewer({
         setGenerated(timeline.moves.length);
       }
       if (playing && !(build && time < build.end)) {
+        carry += pace * dt;
+        const advance = Math.floor(carry);
+        carry -= advance;
         const { length } = timeline.moves;
-        const { done } = timeline.run;
-        if (done && plyRef.current >= length - 1) {
-          carry = 0;
-          if (plyRef.current === length) {
-            if (time >= lastMoveTimer.current) {
-              setPlaying(false);
-              setEndedAt(performance.now());
-              if (unbroken.current) onEndRef.current?.(length, !!timeline.run.machine.stalemate);
-              if (sound) playSound(soundAt(timeline, length));
-              return;
-            }
-          } else if (!lastMoveTimer.current) {
-            lastMoveTimer.current = time + Math.max(LAST_HOLD_MS, 1000 / pace);
-          } else if (time >= lastMoveTimer.current) {
-            lastMoveTimer.current = time + (reducedMotion() ? 0 : LAST_SLIDE_MS);
-            plyRef.current = length;
-            setPly(length);
-            slideTo(length, 1, LAST_SLIDE_MS);
-          }
-        } else {
-          lastMoveTimer.current = 0;
-          carry += pace * dt;
-          const advance = Math.floor(carry);
-          carry -= advance;
-          const next = Math.min(plyRef.current + advance, done ? length - 1 : length);
-          if (next !== plyRef.current) {
-            plyRef.current = next;
-            setPly(next);
-            if (pace <= MAX_SINGLE_SPEED) {
-              slideTo(next, 1, Math.min(SLIDE_MS, 800 / pace));
-              if (sound) playSound(soundAt(timeline, next), pace === MAX_SINGLE_SPEED ? 0.5 : 1);
-            }
-          }
-          if (next === length && timeline.tooLong) setPlaying(false);
+        const next = Math.min(plyRef.current + advance, length);
+        const ended = next === length && timeline.run.done;
+        if (next !== plyRef.current) {
+          plyRef.current = next;
+          setPly(next);
+          if (pace <= MAX_SINGLE_SPEED) slideTo(next, 1, Math.min(SLIDE_MS, 800 / pace));
+          if (sound && (ended || pace <= MAX_SINGLE_SPEED)) playSound(soundAt(timeline, next), !ended && pace === MAX_SINGLE_SPEED ? 0.5 : 1);
+        }
+        if (next === length && timeline.finished) {
+          setPlaying(false);
+          if (!timeline.run.done) return;
+          setEndedAt(performance.now());
+          if (unbroken.current) onEndRef.current?.(length, !!timeline.run.machine.stalemate);
+          return;
         }
       }
       if (playing || !timeline.finished) frame = requestAnimationFrame(tick);
@@ -411,7 +389,6 @@ export default function Viewer({
   const seek = (target: number) => {
     const next = Math.max(0, Math.min(target, timeline.moves.length));
     plyRef.current = next;
-    lastMoveTimer.current = 0;
     unbroken.current = next === 0;
     setPly(next);
   };

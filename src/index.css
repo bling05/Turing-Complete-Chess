@@ -898,11 +898,6 @@ progress {
   margin: 0.4rem 0;
 }
 
-.challenge summary {
-  cursor: pointer;
-  color: var(--muted);
-}
-
 .challenge-card {
   display: flex;
   flex-direction: column;
