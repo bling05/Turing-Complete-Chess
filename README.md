@@ -52,11 +52,9 @@ npm run dev
 
 ## Credits
 
-Chess pieces by Cburnett (BSD license, see `public/pieces/LICENSE.md`). Wood sounds by Kenney (CC0). Board colors follow lichess.
+Chess pieces by Cburnett (BSD license, see `public/pieces/LICENSE.md`). Wood sounds by Kenney (CC0). Board colors follow lichess. Site built with Claude.
 
 The register machine is Marvin Minsky's (1961). Earlier work on infinite chess: [3D chess is Turing-complete](https://cp4space.hatsya.com/2013/04/05/3d-chess-is-turing-complete/) by Adam P. Goucher, [Transfinite game values in infinite chess](https://arxiv.org/abs/1302.4377) by C. D. A. Evans and Joel David Hamkins, and [Universality of Infinite Chess](https://arxiv.org/abs/2602.14277) by Matthew Bolan and Andreas Tsevas.
-
-Site built with Claude.
 
 ## License
 
