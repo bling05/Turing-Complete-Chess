@@ -1,4 +1,11 @@
+import { examples } from "../examples";
+import { compile } from "../lang/compile";
+import { machineProgram } from "../sim/machineRun";
 import { tracking } from "../track";
+import Viewer from "../ui/Viewer";
+
+const { source } = examples.find((e) => e.id === "addition")!;
+const addition = { program: compile(source), machine: machineProgram(source).program! };
 
 export default function About() {
   return (
@@ -11,14 +18,14 @@ export default function About() {
         position runs the program, and checkmate means the program finished.
       </p>
 
-      <h2>How the board computes</h2>
+      <h2>Graph view</h2>
       <p>
-        The Black king's square stores two numbers: how far right it is, and how far up. Other numbers are stored as
+        The Black king's square stores two numbers: how far right he is, and how far up. Other numbers are stored as
         White knights on their own lanes.
       </p>
       <p>
         Six White rooks keep the king boxed into a two-square pocket. White moves the rooks so that Black always has
-        exactly one legal move, which slides the king to its next square.
+        exactly one legal move, which takes the king to his next square.
       </p>
       <p>
         Moving the pocket one step changes a number by one. Checking whether a number is zero or negative is just looking at where
@@ -26,35 +33,36 @@ export default function About() {
       </p>
 
       <h2>Machine view</h2>
-      <p>The Machine view lays the same program out like a circuit.</p>
-      <p>Each variable is a White queen in a tube of pawns, and her height is its value.</p>
-      <p>The Black king walks along a corridor below the towers, boxed in by two rooks that act as a carriage.</p>
-      <p>Adding or taking away 1 moves a queen one square, and adding a fixed number like 84 slides her there in one move.</p>
       <p>
-        To check for zero, two knights step aside. If the queen is at the bottom, her line covers the king's right, so it must step left.
-        Otherwise her line covers its left, so it must step right.
+        Here each variable is a White queen in a tube of pawns, and her height is its value. Adding or taking away 1 moves her one
+        square. The Black king walks along a corridor below the towers, boxed in by two rooks called the carriage.
       </p>
-      <p>White plays the same three moves either way, so the position decides which way the program goes.</p>
-      <p>A variable that goes below zero gets a second tower that counts down.</p>
-      <p>Checking for "below zero" works like the zero test, on that second tower.</p>
-      <p>The towers are arranged so variables used together sit close, which keeps the king's walks short.</p>
-      <p>Multiplying, dividing and comparing are all loops of these same steps.</p>
-      <p>To the right of the towers, the program itself is laid out in pieces, one box per step.</p>
-      <p>A White queen, the program counter, stands under the current step.</p>
-      <p>White reads the pieces above her and does what they say, using the same short rulebook for every program.</p>
-      <p>The last step has no pawn under it, so she drops to the king's row and checkmates him from any distance.</p>
-      <p>For stalemate(), the carriage closes so the king can't move.</p>
-      <p>Programs that are very big or use negative numbers show only the towers. A queen waiting on the right drops in the same way to end them.</p>
-      <p>It's offered for programs that aren't too long to play.</p>
+      <Viewer program={addition.program} machine={addition.machine} view="machine" compact autoplay loop initialSpeed={16} />
+      <p className="muted small">Adding 5 and 3: the queen in tower a goes down as the queen in tower b goes up. The program's steps are left out here.</p>
+      <p>
+        To check for zero, two knights step aside and the queen attacks the king's row. If she's at the bottom, he has to step left.
+        If she's any higher, he has to step right. White plays the same three moves either way, so the position decides which way the
+        program goes. Multiplying, dividing and comparing are all loops of these steps.
+      </p>
+      <p>
+        If the program is small enough, its steps are laid out in pieces to the right of the towers. A queen called the program counter
+        stands under the current step, and White does what the pieces above her say. After the last step she drops to the king's row and
+        checkmates him. For <code>stalemate()</code>, the carriage closes instead so he can't move.
+      </p>
+      <p>
+        Variables that go below zero get a second tower that counts down. Programs that are too big or use negative numbers show only
+        the towers, with a spare queen waiting on the right to give checkmate.
+      </p>
 
       <h2>What is scripted and what is forced</h2>
       <p>
-        White's moves are scripted by the program, and every Black move is forced. Nobody is choosing good moves; the
-        rules of chess just leave no other choice. In the Machine view, every zero check is also decided by the position. The tests check every move of every example: each is legal, and each Black move is the only one it had.
+        White's moves are scripted by the program, and every Black move is forced. In the Machine view, every zero check is also decided
+        by the position. The tests play every example and check that each move is legal and that Black never had another one.
       </p>
-      <p>White could checkmate in one move from every starting position here.</p>
-      <p>So this isn't chess finding the answer by best play. White plays the program's moves instead of the quick win.</p>
-      <p>We don't know of any position where White's fastest win is to run a program.</p>
+      <p>
+        This isn't best play. White could checkmate in one move from the start of every example, but follows the program instead. I don't
+        know of any position where White's fastest win is to run a program.
+      </p>
 
       <h2>The language</h2>
       <p>

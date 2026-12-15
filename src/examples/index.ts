@@ -28,8 +28,7 @@ export const examples: Example[] = [
     explain: [
       "The queens puzzle on a 6 × 6 board: place six queens so that no two share a rank, file or diagonal.",
       "Each variable is a file, a to f, and its value is the queen's rank. Placing each queen, the program checks it against the ones before, and backs up when nothing fits.",
-      "The towers are themselves queens. When it ends, their heights read 2, 4, 6, 1, 3, 5: queens on a2, b4, c6, d1, e3 and f5, which is a solution.",
-      "So queens on an infinite board solve a puzzle about queens on a small one.",
+      "Each tower holds one queen. When it ends, the heights of a to f read 2, 4, 6, 1, 3, 5: queens on a2, b4, c6, d1, e3 and f5, which is a solution.",
     ],
   },
   {
@@ -79,7 +78,7 @@ export const examples: Example[] = [
     id: "bubble-sort",
     speed: 4096,
     title: "Bubble sort",
-    summary: "Queen towers sort themselves into order, one swap at a time.",
+    summary: "Eight queens in towers sort themselves by height, one swap at a time.",
     source: bubbleSort,
     views: both,
     opens: "machine",
@@ -87,7 +86,7 @@ export const examples: Example[] = [
     explain: [
       "Sorts 8 numbers by swapping neighbors that are in the wrong order. The picture shows the pair being compared in gold.",
       "After each pass the biggest number left has reached its place, shown in green.",
-      "Each item of the array is its own tower of queens in the Machine view, so the towers are a bar chart that sorts itself.",
+      "Each item of the array is a queen in her own tower in the Machine view, and her height is the item's value.",
       "Reading a[j] when j can change is a chain of zero tests: is j 0? If not, take 1 and ask again. Items further along cost a few more moves.",
       "It ends with a = [1, 2, 3, 4, 5, 6, 7, 8].",
     ],

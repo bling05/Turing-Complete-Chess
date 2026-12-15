@@ -815,7 +815,7 @@ export default function Viewer({
         {timeline.tooLong && <span className="warn">Stopped: the run is too long to play</span>}
         {!compact && blackChoices !== undefined && (
           <span className={blackChoices === 1 ? "good" : "warn"}>
-            Black's last move: {blackChoices === 1 ? "its only legal move" : `${blackChoices} choices`}
+            Black's last move: {blackChoices === 1 ? "the only legal move" : `${blackChoices} choices`}
           </span>
         )}
       </div>

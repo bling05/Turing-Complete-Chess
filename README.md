@@ -32,21 +32,15 @@ This site builds a Minsky register machine using the geometry of chess:
 5. In the Machine view, the position answers every zero test: whether the queen is at the bottom of her tower decides which way the king is forced to step.
 6. When the program halts, a queen drops onto the king's row and checkmates him from any distance. If the steps are on the board, that queen is the program counter.
 
-White's moves are written by the compiler, not chosen by an engine. White could checkmate in one move from every starting position, so this isn't best play. The claim is that the run is a game of legal moves in which every Black move is forced, and in the Machine view every branch is decided by the position. The tests check this for every move of every example.
+White's moves are written by the compiler, not chosen by an engine. White could checkmate in one move from the start of every example, so this isn't best play. The claim is that the run is a game of legal moves in which every Black move is forced, and in the Machine view every branch is decided by the position. The tests check this for every move of every example.
 
 ## Features
 
-- Python-style code editor with whole numbers, including negatives
-- Examples: six queens, addition, divisible by 3, GCD, bubble sort, π by area and the dragon curve, with visualizations
-- Fixed-size arrays (`a = [5, 2, 8]`, `a[i]`, `len(a)`, swaps), each item its own tower, with a bar chart beside the board
-- A move log in algebraic notation, with checks, mates and disambiguation
-- A Machine view where each variable is a queen in a tower and the board decides every zero test
-- The program laid out on the board in pieces, step by step, with a queen as the program counter (for programs that are small enough and have no negative numbers)
-- Negative numbers in the Machine view, using a second tower that counts down
-- Programs can end in checkmate or stalemate, so the game itself can answer yes or no
-- A queen that ends every program with checkmate along the king's row
-- Challenges to solve by writing your own programs
-- Save a short video of any run
+- Python-style code editor with whole numbers and fixed-size arrays
+- Two views: Machine, with queens in towers, and Graph, where the king's path draws a picture
+- Seven examples, from addition to six queens
+- Nine challenges to solve with your own programs
+- A move log, and a button to save a short video of any run
 
 ## Running locally
 
