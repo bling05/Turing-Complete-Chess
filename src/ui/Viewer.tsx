@@ -280,8 +280,12 @@ export default function Viewer({
 
   useEffect(() => {
     if (!build || !sound) return;
-    const at = (ms: number, sound: Sound) => setTimeout(() => playSound(sound), build.start + ms - performance.now());
-    const timers = [...build.landings.map((ms) => at(ms, "land")), ...build.thuds.slice(0, 7).map(({ time }) => at(time, "thud"))];
+    const cues: [number, Sound][] = [...build.landings.map((ms): [number, Sound] => [ms, "land"]), ...build.thuds.slice(0, 7).map(({ time }): [number, Sound] => [time, "thud"])];
+    // Sounds already past stay silent, or they would all play at once.
+    const timers = cues
+      .map(([ms, sound]) => [build.start + ms - performance.now(), sound] as const)
+      .filter(([delay]) => delay >= 0)
+      .map(([delay, sound]) => setTimeout(() => playSound(sound), delay));
     return () => timers.forEach(clearTimeout);
   }, [build, sound]);
 
@@ -394,7 +398,7 @@ export default function Viewer({
   };
 
   const startClip = () => {
-    setSkipped(build);
+    if (build) setSkipped(build);
     setPlaying(false);
     setEndedAt(0);
     seek(0);
@@ -729,7 +733,7 @@ export default function Viewer({
           ◀
         </button>
         <button className="play" onClick={() => {
-            setSkipped(build);
+            if (build) setSkipped(build);
             if (atEnd) seek(0);
             setPlaying(atEnd || !playing);
           }}>
