@@ -1,5 +1,5 @@
 // The site's GoatCounter code. Nothing is sent while it's empty.
-const SITE = "";
+const SITE: string = "brantonling";
 
 type Hit = { path: string; title?: string; event?: boolean };
 declare global {
