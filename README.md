@@ -31,8 +31,6 @@ This site builds a Minsky register machine using the geometry of chess:
 4. In the Machine view, the queen's position decides which way the king steps, and that answers the zero test.
 5. When the program halts, a queen checkmates the king.
 
-This isn't best play: White could checkmate in one move from the start of every example.
-
 ## Features
 
 - Python-style code editor with whole numbers and fixed-size arrays
@@ -52,7 +50,7 @@ npm run dev
 
 ## Credits
 
-Chess pieces by Cburnett (BSD license, see `public/pieces/LICENSE.md`). Wood sounds by Kenney (CC0). Board colors follow lichess. Site built with Claude.
+Chess pieces by Cburnett (BSD license, see `public/pieces/LICENSE.md`). Wood sounds by Kenney (CC0). Showcase website built with Claude.
 
 The register machine is Marvin Minsky's (1961). Earlier work on infinite chess: [3D chess is Turing-complete](https://cp4space.hatsya.com/2013/04/05/3d-chess-is-turing-complete/) by Adam P. Goucher, [Transfinite game values in infinite chess](https://arxiv.org/abs/1302.4377) by C. D. A. Evans and Joel David Hamkins, and [Universality of Infinite Chess](https://arxiv.org/abs/2602.14277) by Matthew Bolan and Andreas Tsevas.
 
