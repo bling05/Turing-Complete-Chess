@@ -21,45 +21,17 @@ export function unlockSound() {
   if (context.state === "suspended") void context.resume();
 }
 
-function clip(ctx: AudioContext, name: string, volume: number) {
+// A lower rate plays the clip slower and deeper, like a heavier piece.
+function clip(ctx: AudioContext, name: string, volume: number, rate = 1, delay = 0) {
   const buffer = clips.get(name);
   if (!buffer) return;
   const source = ctx.createBufferSource();
   source.buffer = buffer;
+  source.playbackRate.value = rate;
   const gain = ctx.createGain();
   gain.gain.value = volume;
   source.connect(gain).connect(ctx.destination);
-  source.start();
-}
-
-// A soft bell: a sine with a quiet overtone, struck gently and left to fade.
-function chime(ctx: BaseAudioContext, frequency: number, volume: number, delay: number) {
-  const start = ctx.currentTime + delay;
-  const seconds = 0.9;
-  const gain = ctx.createGain();
-  gain.gain.setValueAtTime(0.0001, start);
-  gain.gain.exponentialRampToValueAtTime(volume, start + 0.012);
-  gain.gain.exponentialRampToValueAtTime(0.0001, start + seconds);
-  gain.connect(ctx.destination);
-  for (const [overtone, level] of [
-    [1, 1],
-    [2, 0.18],
-  ]) {
-    const oscillator = ctx.createOscillator();
-    oscillator.frequency.value = frequency * overtone;
-    const mix = ctx.createGain();
-    mix.gain.value = level;
-    oscillator.connect(mix).connect(gain);
-    oscillator.start(start);
-    oscillator.stop(start + seconds);
-  }
-}
-
-// Two quiet notes, like a game ending on lichess: up for checkmate, down for stalemate.
-export function ending(ctx: BaseAudioContext, stalemate: boolean, volume = 1) {
-  const [first, second] = stalemate ? [523, 392] : [523, 659];
-  chime(ctx, first, 0.16 * volume, 0);
-  chime(ctx, second, 0.16 * volume, 0.13);
+  source.start(ctx.currentTime + delay);
 }
 
 export function playSound(sound: Sound, volume = 1) {
@@ -80,9 +52,11 @@ export function playSound(sound: Sound, volume = 1) {
       clip(ctx, tap, 0.6 * volume);
       break;
     case "checkmate":
+      clip(ctx, tap, 0.6 * volume, 0.8);
+      clip(ctx, THUD, 0.55 * volume, 0.9, 0.07);
+      break;
     case "stalemate":
-      clip(ctx, tap, 0.5 * volume);
-      ending(ctx, sound === "stalemate", volume);
+      clip(ctx, THUD, 0.45 * volume, 0.75);
       break;
   }
 }
