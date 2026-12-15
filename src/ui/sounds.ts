@@ -32,18 +32,34 @@ function clip(ctx: AudioContext, name: string, volume: number) {
   source.start();
 }
 
-function note(ctx: AudioContext, frequency: number, volume: number, delay: number, seconds: number) {
+// A soft bell: a sine with a quiet overtone, struck gently and left to fade.
+function chime(ctx: BaseAudioContext, frequency: number, volume: number, delay: number) {
   const start = ctx.currentTime + delay;
-  const oscillator = ctx.createOscillator();
-  oscillator.type = "triangle";
-  oscillator.frequency.value = frequency;
+  const seconds = 0.9;
   const gain = ctx.createGain();
   gain.gain.setValueAtTime(0.0001, start);
-  gain.gain.exponentialRampToValueAtTime(volume, start + 0.005);
+  gain.gain.exponentialRampToValueAtTime(volume, start + 0.012);
   gain.gain.exponentialRampToValueAtTime(0.0001, start + seconds);
-  oscillator.connect(gain).connect(ctx.destination);
-  oscillator.start(start);
-  oscillator.stop(start + seconds);
+  gain.connect(ctx.destination);
+  for (const [overtone, level] of [
+    [1, 1],
+    [2, 0.18],
+  ]) {
+    const oscillator = ctx.createOscillator();
+    oscillator.frequency.value = frequency * overtone;
+    const mix = ctx.createGain();
+    mix.gain.value = level;
+    oscillator.connect(mix).connect(gain);
+    oscillator.start(start);
+    oscillator.stop(start + seconds);
+  }
+}
+
+// Two quiet notes, like a game ending on lichess: up for checkmate, down for stalemate.
+export function ending(ctx: BaseAudioContext, stalemate: boolean, volume = 1) {
+  const [first, second] = stalemate ? [523, 392] : [523, 659];
+  chime(ctx, first, 0.16 * volume, 0);
+  chime(ctx, second, 0.16 * volume, 0.13);
 }
 
 export function playSound(sound: Sound, volume = 1) {
@@ -62,15 +78,11 @@ export function playSound(sound: Sound, volume = 1) {
       break;
     case "check":
       clip(ctx, tap, 0.6 * volume);
-      note(ctx, 880, 0.08 * volume, 0, 0.2);
       break;
     case "checkmate":
-      clip(ctx, THUD, 0.8 * volume);
-      [262, 330, 392, 523].forEach((frequency, i) => note(ctx, frequency, 0.12 * volume, 0.06 + i * 0.07, 1));
-      break;
     case "stalemate":
-      clip(ctx, THUD, 0.5 * volume);
-      [330, 262].forEach((frequency, i) => note(ctx, frequency, 0.1 * volume, 0.06 + i * 0.16, 0.6));
+      clip(ctx, tap, 0.5 * volume);
+      ending(ctx, sound === "stalemate", volume);
       break;
   }
 }
