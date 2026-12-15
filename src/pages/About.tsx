@@ -12,10 +12,16 @@ export default function About() {
     <section className="prose">
       <h1>About</h1>
 
-      <h2>What it is</h2>
       <p>
         Turing Complete Chess turns a small program into a chess position on an infinite board. Playing out the
         position runs the program, and checkmate means the program finished.
+      </p>
+      <p>
+        White's moves are scripted by the program, and every Black move is forced. The tests play every example and check that each move is legal and that Black never had another one.
+      </p>
+      <p>
+        This isn't best play. White could checkmate in one move from the start of every example, but follows the program instead. I don't
+        know of any position where White's fastest win is to run a program.
       </p>
 
       <h2>Graph view</h2>
@@ -54,17 +60,7 @@ export default function About() {
         the towers, with a spare queen waiting on the right to give checkmate.
       </p>
 
-      <h2>What is scripted and what is forced</h2>
-      <p>
-        White's moves are scripted by the program, and every Black move is forced. In the Machine view, every zero check is also decided
-        by the position. The tests play every example and check that each move is legal and that Black never had another one.
-      </p>
-      <p>
-        This isn't best play. White could checkmate in one move from the start of every example, but follows the program instead. I don't
-        know of any position where White's fastest win is to run a program.
-      </p>
-
-      <h2>The language</h2>
+      <h2>Language</h2>
       <p>
         Programs use a small part of Python: whole numbers, <code>=</code>, <code>+=</code>, <code>-=</code>,{" "}
         <code>while</code>, <code>if</code>, <code>for i in range(n)</code>, and arithmetic. Numbers can be negative.
@@ -95,19 +91,13 @@ export default function About() {
         </li>
       </ul>
 
-      {tracking && (
-        <>
-          <h2>Visitor counts</h2>
-          <p>The site counts visits and which features get used, without cookies and without collecting anyone's code.</p>
-        </>
-      )}
-
       <h2>Credits</h2>
       <p>
         Chess pieces by Cburnett, used under the BSD license. Wood sounds by <a href="https://kenney.nl">Kenney</a>. Board colors follow lichess. Made by{" "}
         <a href="https://github.com/bling05">Branton Ling</a>; source on{" "}
         <a href="https://github.com/bling05/Turing-Complete-Chess">GitHub</a>.
       </p>
+      {tracking && <p>The site counts visits and which features get used, without cookies and without collecting anyone's code.</p>}
     </section>
   );
 }
