@@ -52,6 +52,9 @@ export default function About() {
         White's moves are scripted by the program, and every Black move is forced. Nobody is choosing good moves; the
         rules of chess just leave no other choice. In the Machine view, every zero check is also decided by the position. The tests check every move of every example: each is legal, and each Black move is the only one it had.
       </p>
+      <p>White could checkmate in one move from every starting position here.</p>
+      <p>So this isn't chess finding the answer by best play. White plays the program's moves instead of the quick win.</p>
+      <p>We don't know of any position where White's fastest win is to run a program.</p>
 
       <h2>The language</h2>
       <p>

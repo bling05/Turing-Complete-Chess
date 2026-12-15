@@ -60,7 +60,7 @@ describe("programs on the board", () => {
   });
 
   it("never moves the king just to read a plotted variable", () => {
-    const program = compile(examples.find((e) => e.id === "golden-ratio")!.source);
+    const program = compile("a = 1\nb = 1\nplot(a, b)\nfor i in range(8):\n    a += b\n    b += a");
     const state = initialState(program);
     let previous = { ...state.regs };
     while (!state.halted) {

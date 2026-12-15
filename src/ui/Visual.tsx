@@ -1,22 +1,19 @@
 import { useRef } from "react";
 import QueensBoard from "./QueensBoard";
 
-export type VisualKind = "queens" | "golden" | "gcd" | "pi" | "search" | "sort" | "path";
+export type VisualKind = "queens" | "gcd" | "pi" | "sort" | "path";
 
 export const QUEEN_FILES = ["a", "b", "c", "d", "e", "f"];
 
 // The variables each picture reads. It's only shown if the program has them all.
 export const NEEDS: Record<VisualKind, string[]> = {
   queens: QUEEN_FILES,
-  golden: ["a", "b"],
   gcd: ["a", "b"],
   pi: ["r", "x", "y", "inside"],
-  search: ["a[0]", "target", "low", "high", "mid"],
   sort: ["a[0]", "n", "i", "j"],
   path: ["x", "y"],
 };
 
-const PHI = (1 + Math.sqrt(5)) / 2;
 const TEXT = "#bababa";
 const ACCENT = "#3692e7";
 const GOLD = "#f5c242";
@@ -43,14 +40,10 @@ export default function Visual({ kind, get, history, step, from = 0, size, done 
   switch (kind) {
     case "queens":
       return <QueensBoard files={QUEEN_FILES} ranks={QUEEN_FILES.map(get)} />;
-    case "golden":
-      return <Golden get={get} history={history} step={step} />;
     case "gcd":
       return <Gcd get={get} history={history} step={step} />;
     case "pi":
       return <Pi get={get} />;
-    case "search":
-      return <Search get={get} size={size} done={done} />;
     case "sort":
       return <Sort get={get} size={size} done={done} />;
     case "path":
@@ -59,37 +52,6 @@ export default function Visual({ kind, get, history, step, from = 0, size, done 
 }
 
 type Part = Omit<Props, "kind">;
-
-// The bigger number over the smaller one, after each line of the run. It
-// closes in on the golden ratio from both sides.
-function Golden({ get, history, step }: Pick<Part, "get" | "history" | "step">) {
-  const points: string[] = [];
-  const samples = 80;
-  for (let i = 0; i <= samples; i++) {
-    // Early rounds are short, so samples bunch up near the start.
-    const s = Math.round((i / samples) ** 3 * step);
-    const a = history("a", s);
-    const b = history("b", s);
-    if (a <= 0 || b <= 0) continue;
-    const ratio = Math.min(Math.max(Math.max(a, b) / Math.min(a, b), 0.8), 2.4);
-    points.push(`${(i / samples) * 100},${60 - (ratio - 0.8) * 30}`);
-  }
-  const a = get("a");
-  const b = get("b");
-  const phiY = 60 - (PHI - 0.8) * 30;
-  return (
-    <svg className="visual" viewBox="-4 -14 108 80" aria-label="b divided by a over time">
-      <text x={0} y={-5} fontSize={7} fill={TEXT}>
-        bigger ÷ smaller = {a > 0 && b > 0 ? (Math.max(a, b) / Math.min(a, b)).toFixed(5) : "—"}
-      </text>
-      <line x1={0} x2={100} y1={phiY} y2={phiY} stroke={GOLD} strokeDasharray="3 2" strokeWidth={0.8} />
-      <text x={100} y={phiY - 2} fontSize={6} textAnchor="end" fill={GOLD}>
-        φ = {PHI.toFixed(5)}
-      </text>
-      <polyline points={points.join(" ")} fill="none" stroke={ACCENT} strokeWidth={1.2} />
-    </svg>
-  );
-}
 
 // Euclid's method as rectangles: each subtraction cuts a square off the
 // rectangle a by b, until what's left is a square of the answer's size.
@@ -166,15 +128,6 @@ function Pi({ get }: { get: (name: string) => number }) {
   );
 }
 
-
-// Binary search over the array: the range still in play, and the middle item it checks.
-function Search({ get, size, done }: Pick<Part, "get" | "size" | "done">) {
-  const values = Array.from({ length: size("a") }, (_, k) => get(`a[${k}]`));
-  const [target, low, high, mid] = ["target", "low", "high", "mid"].map(get);
-  const colors = values.map((_, k) => (done ? (k === low ? GREEN : DIM) : k === mid ? GOLD : k >= low && k <= high ? ACCENT : DIM));
-  const title = done ? `found ${target} at a[${low}]` : `looking for ${target}: low ${low}, high ${high}, middle ${mid}`;
-  return <Bars title={title} values={values} colors={colors} />;
-}
 
 // Bubble sort: the pair being compared, and the end of the array already in place.
 function Sort({ get, size, done }: Pick<Part, "get" | "size" | "done">) {

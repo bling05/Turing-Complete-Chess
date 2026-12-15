@@ -198,6 +198,9 @@ export default function Viewer({
   const ply = Math.min(requestedPly, timeline.moves.length);
   const [playing, setPlaying] = useState(autoplay);
   const [speed, setSpeed] = useState(initialSpeed);
+  useEffect(() => {
+    if (fitKey) setSpeed(initialSpeed);
+  }, [fitKey]);
   const [generated, setGenerated] = useState(0);
   const [fit, setFit] = useState<Bounds & { key: number; glide?: number }>();
   // Small boards always follow the king; full ones only when asked.

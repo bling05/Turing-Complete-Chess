@@ -1,26 +1,24 @@
 import addition from "./addition.py?raw";
-import circle from "./circle.py?raw";
 import divisibleBy3 from "./divisible-by-3.py?raw";
-import doubling from "./doubling.py?raw";
 import gcd from "./gcd.py?raw";
-import goldenRatio from "./golden-ratio.py?raw";
 import pi from "./pi.py?raw";
 import sixQueens from "./six-queens.py?raw";
-import binarySearch from "./binary-search.py?raw";
 import bubbleSort from "./bubble-sort.py?raw";
-import sieve from "./sieve.py?raw";
 import { dragonSource } from "./dragon";
 
 import type { View } from "../sim/timeline";
 import type { VisualKind } from "../ui/Visual";
 
-export type Example = { id: string; title: string; summary: string; source: string; views: View[]; opens: View; explain: string[]; visual?: VisualKind };
+export type Example = { id: string; title: string; summary: string; source: string; views: View[]; opens: View; explain: string[]; visual?: VisualKind; speed?: number };
+
+// Playback speed in moves per second, so a run takes about a minute at most.
 
 const both: View[] = ["graph", "machine"];
 
 export const examples: Example[] = [
   {
     id: "six-queens",
+    speed: 4096,
     title: "Six queens",
     summary: "Queens search for a way to place six queens that don't attack each other.",
     source: sixQueens,
@@ -49,20 +47,8 @@ export const examples: Example[] = [
     ],
   },
   {
-    id: "doubling",
-    title: "Doubling",
-    summary: "The king climbs an exponential curve.",
-    source: doubling,
-    views: both,
-    opens: "machine",
-    explain: [
-      "Doubles a number six times: 1, 2, 4, 8, 16, 32, 64. It's the wheat and chessboard story, one square at a time.",
-      "Doubling is a loop: each unit of value turns into two.",
-      "So each doubling takes twice as many moves as the last, and the Graph view's curve bends sharply upward.",
-    ],
-  },
-  {
     id: "divisible-by-3",
+    speed: 256,
     title: "Divisible by 3?",
     summary: "Checkmate means yes, and stalemate means no.",
     source: divisibleBy3,
@@ -75,22 +61,8 @@ export const examples: Example[] = [
     ],
   },
   {
-    id: "golden-ratio",
-    title: "Golden ratio",
-    summary: "Fibonacci points line up along the golden-ratio slope.",
-    source: goldenRatio,
-    views: both,
-    opens: "machine",
-    visual: "golden",
-    explain: [
-      "Builds Fibonacci numbers by adding each one to the last: 1, 1, 2, 3, 5, 8, 13 and on.",
-      "Neighbours in the sequence get closer and closer to the golden ratio, about 1.618.",
-      "In the Graph view, every corner of the king's path is a pair of neighbours, so the corners line up along a line of that slope.",
-      "In the Machine view, b's tower ends up about 2,600 squares tall.",
-    ],
-  },
-  {
     id: "gcd",
+    speed: 1024,
     title: "Greatest common divisor",
     summary: "Euclid's method takes the smaller number from the bigger until they match.",
     source: gcd,
@@ -104,22 +76,8 @@ export const examples: Example[] = [
     ],
   },
   {
-    id: "binary-search",
-    title: "Binary search",
-    summary: "Finds a number in a sorted list of 16 in 4 rounds.",
-    source: binarySearch,
-    views: both,
-    opens: "machine",
-    visual: "search",
-    explain: [
-      "Finds 71 in a sorted list of 16 numbers.",
-      "Each round checks the middle item of the range still in play. If it's smaller than 71, the left half is thrown away, otherwise the right half.",
-      "16 items need only 4 rounds, since halving 16 four times leaves 1.",
-      "It ends with low = 11, and a[11] is 71.",
-    ],
-  },
-  {
     id: "bubble-sort",
+    speed: 4096,
     title: "Bubble sort",
     summary: "Queen towers sort themselves into order, one swap at a time.",
     source: bubbleSort,
@@ -135,35 +93,8 @@ export const examples: Example[] = [
     ],
   },
   {
-    id: "sieve",
-    title: "Sieve of Eratosthenes",
-    summary: "Crosses out multiples to leave the primes below 30.",
-    source: sieve,
-    views: both,
-    opens: "machine",
-    explain: [
-      "Finds the primes below 30 the way Eratosthenes did over 2,000 years ago.",
-      "Every number starts as 1. For each prime p, every multiple from p × p up is set to 0.",
-      "It can stop at p = 6, since every non-prime below 30 has a factor of 5 or less.",
-      "The 1s left are 2, 3, 5, 7, 11, 13, 17, 19, 23 and 29.",
-    ],
-  },
-  {
-    id: "circle",
-    title: "Circle",
-    summary: "The king draws a circle, and one lap takes about 16 × π steps.",
-    source: circle,
-    views: both,
-    opens: "machine",
-    visual: "path",
-    explain: [
-      "Draws a circle with only adding and dividing, using a trick from early computer graphics.",
-      "Each step nudges x by a little of y, then y by a little of the new x. The point goes round and comes back to where it started.",
-      "x and y go below zero, so in the Machine view each has a second tower that counts down.",
-    ],
-  },
-  {
     id: "pi",
+    speed: 4096,
     title: "π by area",
     summary: "The king walks the edge of a quarter circle, and the squares inside come to about 100 × π.",
     source: pi,
@@ -179,6 +110,7 @@ export const examples: Example[] = [
   },
   {
     id: "dragon-curve",
+    speed: 1024,
     title: "Dragon curve",
     summary: "The king draws the famous Heighway dragon fractal.",
     source: dragonSource(9),

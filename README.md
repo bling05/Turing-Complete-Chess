@@ -14,10 +14,10 @@ White's moves are scripted by the program, and every Black move is forced. When 
 Left: queen towers solving the six queens puzzle, with the current guess on the small board. Right: the Heighway dragon fractal, drawn by the Black king's path.
 
 <p>
-  <img src="docs/binary-search.png" alt="The Playground running binary search: the code, the array as queen towers, a bar chart of the range still in play, and the move log" width="100%">
+  <img src="docs/bubble-sort.png" alt="The Playground running bubble sort: the code, the array as queen towers, and a bar chart of the pair being compared" width="100%">
 </p>
 
-Binary search in the Playground: each item of the array is a queen tower, the chart shows the range still in play, and the move log lists every move.
+Bubble sort in the Playground: each item of the array is a queen tower, and the chart shows the pair being compared.
 
 ## Turing Completeness
 
@@ -32,12 +32,12 @@ This site builds a Minsky register machine out of chess:
 5. In the Machine view, the position answers every zero test: whether the queen is at the bottom of her tower decides which way the king is forced to step.
 6. When the program halts, a queen drops onto the king's row and checkmates him from any distance. If the steps are on the board, that queen is the program counter.
 
-White's moves are written by the compiler, not chosen by an engine. The claim is that the run is a game of legal moves in which every Black move is forced, and in the Machine view every branch is decided by the position. The tests check this for every move of every example.
+White's moves are written by the compiler, not chosen by an engine. White could checkmate in one move from every starting position, so this isn't best play. The claim is that the run is a game of legal moves in which every Black move is forced, and in the Machine view every branch is decided by the position. The tests check this for every move of every example.
 
 ## Features
 
 - Python-style code editor with whole numbers, including negatives
-- Examples: addition, doubling, divisibility, the golden ratio, GCD, binary search, bubble sort, the sieve of Eratosthenes, a circle, π by area, six queens and the dragon curve, with visualizations
+- Examples: six queens, addition, divisible by 3, GCD, bubble sort, π by area and the dragon curve, with visualizations
 - Fixed-size arrays (`a = [5, 2, 8]`, `a[i]`, `len(a)`, swaps), each item its own tower, with a bar chart beside the board
 - A move log in algebraic notation, with checks, mates and disambiguation
 - A Machine view where each variable is a queen in a tower and the board decides every zero test

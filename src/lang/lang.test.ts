@@ -32,14 +32,9 @@ function errorOf(source: string) {
 describe("examples", () => {
   const expected: Record<string, Record<string, number>> = {
     addition: { a: 0, b: 8 },
-    doubling: { step: 6, value: 64, i: 5 },
     "divisible-by-3": { n: 0, steps: 7 },
-    "golden-ratio": { a: 1597, b: 2584, i: 7 },
     gcd: { a: 6, b: 6 },
-    "binary-search": { target: 71, low: 11, high: 11, mid: 10, ...Object.fromEntries([3, 8, 12, 17, 23, 31, 38, 44, 50, 57, 63, 71, 76, 84, 90, 97].map((v, k) => [`a[${k}]`, v])) },
-    circle: { x: 64, y: 0, steps: 50, below: 1 },
     "bubble-sort": { n: 8, i: 6, j: 0, ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((v, k) => [`a[${k}]`, v])) },
-    sieve: { p: 6, k: 30, ...Object.fromEntries(Array.from({ length: 30 }, (_, n) => [`prime[${n}]`, [2, 3, 5, 7, 11, 13, 17, 19, 23, 29].includes(n) ? 1 : 0])) },
     pi: { r: 20, inside: 316, x: 4, y: 20, gap: -40 },
     "six-queens": { done: 1, a: 2, b: 4, c: 6, d: 1, e: 3, f: 5 },
     "dragon-curve": { x: 32, y: 32, dx: -1, dy: 0, b0: 1, b1: 1, b2: 1, b3: 1, b4: 1, b5: 1, b6: 1, b7: 1, b8: 1, more: 0, turn: 0, t: 0 },
@@ -219,7 +214,7 @@ describe("random programs match the reference interpreter", () => {
 });
 
 describe("unsigned code for the machine view", () => {
-  it.each(examples.filter((e) => !["circle", "dragon-curve", "pi"].includes(e.id)).map((e) => [e.id, e.source]))("%s ends the same", (_, source) => {
+  it.each(examples.filter((e) => !["dragon-curve", "pi"].includes(e.id)).map((e) => [e.id, e.source]))("%s ends the same", (_, source) => {
     const signed = run(compile(source));
     const program = compile(source, { shadows: false, unsigned: true });
     expect(program.instrs.some((i) => i.op === "jneg")).toBe(false);

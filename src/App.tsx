@@ -1,13 +1,15 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState, type ComponentType } from "react";
 import About from "./pages/About";
-import Challenges from "./pages/Challenges";
 import Examples from "./pages/Examples";
 import Home from "./pages/Home";
-import Lab from "./pages/Lab";
-import Playground from "./pages/Playground";
 import { trackPage } from "./track";
 
-const PAGES: Record<string, () => React.ReactElement> = {
+// The code editor is big, so pages that use it load when opened.
+const Challenges = lazy(() => import("./pages/Challenges"));
+const Lab = lazy(() => import("./pages/Lab"));
+const Playground = lazy(() => import("./pages/Playground"));
+
+const PAGES: Record<string, ComponentType> = {
   "": Home,
   examples: Examples,
   challenges: Challenges,
@@ -58,7 +60,9 @@ export default function App() {
         </nav>
       </header>
       <main className={route === "lab" ? "wide" : route === "playground" ? "full" : ""}>
-        <Page key={hash} />
+        <Suspense>
+          <Page key={hash} />
+        </Suspense>
       </main>
       <footer>
         made by <a href="https://github.com/bling05">Branton Ling</a>

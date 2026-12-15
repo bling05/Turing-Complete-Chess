@@ -186,9 +186,21 @@ footer {
 }
 
 .card {
+  display: flex;
+  flex-direction: column;
   padding: 1rem;
   border-radius: 6px;
   background: var(--surface);
+}
+
+.card pre {
+  max-height: 10rem;
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, black 65%, transparent);
+}
+
+.card > .row:last-child {
+  margin-top: auto;
 }
 
 .card h2 {
@@ -733,6 +745,10 @@ main.full {
 @media (max-width: 900px) {
   .playground {
     grid-template-columns: 1fr;
+  }
+
+  .viewer-pane {
+    order: -1;
   }
 
   .code-editor {

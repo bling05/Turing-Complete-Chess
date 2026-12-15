@@ -45,7 +45,7 @@ function startingSource(): string {
       // Fall through to an example if the link is damaged.
     }
   }
-  return (examples.find((e) => e.id === params.get("example")) ?? examples[0]).source;
+  return (examples.find((e) => e.id === (params.get("example") ?? "addition")) ?? examples[0]).source;
 }
 
 export default function Playground() {
@@ -172,6 +172,7 @@ export default function Playground() {
             onClip={() => track("clip")}
             playKey={playKey}
             fitKey={fitKey}
+            initialSpeed={shownExample?.speed}
           />
         ) : (
           <div className="empty">Fix the error to run the program.</div>
