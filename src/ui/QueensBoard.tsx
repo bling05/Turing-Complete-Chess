@@ -1,8 +1,6 @@
-import { smallQueenUrl } from "./pieces";
-
 // A small board with a queen on each file at the rank its variable holds right
 // now. Rank 0 means that file has no queen yet. Squares a queen attacks are
-// tinted, and queens that attack each other stand on red.
+// tinted, and queens that attack each other turn red.
 export default function QueensBoard({ files, ranks }: { files: string[]; ranks: number[] }) {
   const n = files.length;
   const queens = ranks.flatMap((rank, file) => (rank >= 1 && rank <= n ? [{ file, rank }] : []));
@@ -25,10 +23,9 @@ export default function QueensBoard({ files, ranks }: { files: string[]; ranks: 
         }),
       )}
       {queens.map((q) => (
-        <g key={q.file}>
-          {hit(q.file, q.rank) && <rect x={q.file} y={y(q.rank)} width={1} height={1} fill="#c42b2b" />}
-          <image href={smallQueenUrl} x={q.file} y={y(q.rank)} width={1} height={1} />
-        </g>
+        <text key={q.file} x={q.file + 0.5} y={y(q.rank) + 0.8} fontSize={0.85} textAnchor="middle" fill={hit(q.file, q.rank) ? "#b01c1c" : "#161512"}>
+          ♛
+        </text>
       ))}
       {files.map((name, file) => (
         <text key={name} x={file + 0.5} y={n + 0.45} fontSize={0.38} textAnchor="middle" fill="#bababa">

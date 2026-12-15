@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import type { Thumbnail } from "./thumbnails";
-import { smallQueenUrl } from "./pieces";
 
 // Pictures are worked out in a background worker so long runs don't freeze the page.
 let worker: Worker | undefined;
@@ -71,7 +70,9 @@ export function QueensPicture({ source, files }: { source: string; files: string
         files.map((_, y) => <rect key={`${x} ${y}`} x={x} y={y} width={1} height={1} fill={(x + y) % 2 ? "#b58863" : "#f0d9b5"} />),
       )}
       {result.ranks.map((rank, x) => (
-        <image key={x} href={smallQueenUrl} x={x} y={n - rank} width={1} height={1} />
+        <text key={x} x={x + 0.5} y={n - rank + 0.78} fontSize={0.85} textAnchor="middle" fill="#161512">
+          ♛
+        </text>
       ))}
     </svg>
   );

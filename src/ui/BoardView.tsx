@@ -334,7 +334,7 @@ export default function BoardView(props: Props) {
         for (let x = minX; x <= maxX; x++) {
           for (let y = minY; y <= maxY; y++) {
             const piece = board.get(x, y);
-            if (piece && !hidden(x, y)) drawPiece(x, y, piece.color, pieceImage(piece, s));
+            if (piece && !hidden(x, y)) drawPiece(x, y, piece.color, pieceImage(piece));
           }
         }
       } else {
@@ -350,7 +350,7 @@ export default function BoardView(props: Props) {
         const hop = piece?.kind === "n" ? 4 * t * (1 - t) * 0.5 : 0;
         const x = sliding.from.x + (sliding.to.x - sliding.from.x) * eased;
         const y = sliding.from.y + (sliding.to.y - sliding.from.y) * eased + hop;
-        if (piece) drawPiece(x, y, piece.color, pieceImage(piece, s));
+        if (piece) drawPiece(x, y, piece.color, pieceImage(piece));
         request();
       }
 
@@ -359,7 +359,7 @@ export default function BoardView(props: Props) {
           const { x, y, lift, flat, alpha } = moverAt(mover, build.start, now);
           if (alpha <= 0 || x < minX - 1 || x > maxX + 1 || y < minY - 1 || y > maxY + 1) continue;
           ctx.globalAlpha = alpha;
-          const image = pieceImage(mover.piece, s);
+          const image = pieceImage(mover.piece);
           if (!image || s < dotsBelow) {
             drawPiece(x, y, mover.piece.color, image);
             continue;
@@ -525,7 +525,7 @@ export default function BoardView(props: Props) {
           const size = Math.max(s, 12);
           ctx.fillStyle = "rgba(224, 30, 30, 0.75)";
           ctx.fillRect(screenX(king.x + 0.5) - size / 2, screenY(king.y - 0.5) - size / 2, size, size);
-          const image = pieceImage({ color: "b", kind: "k" }, size);
+          const image = pieceImage({ color: "b", kind: "k" });
           if (image) ctx.drawImage(image, screenX(king.x + 0.5) - size / 2, screenY(king.y - 0.5) - size / 2, size, size);
         }
         request();

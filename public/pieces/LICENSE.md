@@ -4,8 +4,6 @@ The chess piece images in this folder are by Cburnett, from Wikimedia Commons
 (https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces). They are offered
 under GFDL, BSD or GPL; this project uses them under the BSD license.
 
-`wQ-small.svg` is a simplified version of `wQ.svg` for small sizes.
-
 Copyright (c) Cburnett. All rights reserved.
 
 Redistribution and use in source and binary forms, with or without modification,
