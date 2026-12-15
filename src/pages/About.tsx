@@ -69,18 +69,10 @@ export default function About() {
         A program normally ends in checkmate. Use <code>stalemate()</code> to end it in stalemate instead, so the game itself can answer yes or no.
       </p>
 
-      <h2>What this site adds</h2>
-      <ul>
-        <li>A chess counter machine on a normal flat board.</li>
-        <li>Every Black move is his only legal move, and the tests check this for every example.</li>
-        <li>In the Machine view, the position decides every zero test.</li>
-        <li>A compiler that turns Python-style code into chess positions.</li>
-      </ul>
-
       <h2>Earlier work</h2>
       <p>Others studied infinite chess and chess machines before this site.</p>
       <ul>
-        <li>Marvin Minsky, counter machines (1961), the model this site runs</li>
+        <li>Marvin Minsky, the Minsky register machine (1961), the model this site runs</li>
         <li>
           Adam P. Goucher, <a href="https://cp4space.hatsya.com/2013/04/05/3d-chess-is-turing-complete/">3D chess is Turing-complete</a> (2013)
         </li>

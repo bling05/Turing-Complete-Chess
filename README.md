@@ -34,14 +34,6 @@ This site builds a Minsky register machine out of chess:
 
 White's moves are written by the compiler, not chosen by an engine. The claim is that the run is a game of legal moves in which every Black move is forced, and in the Machine view every branch is decided by the position. The tests check this for every move of every example.
 
-
-### What is and isn't known
-
-- **Flat infinite board, White's moves scripted, Black's forced:** this site, checked by its tests but not peer reviewed.
-- **3D infinite board, same kind of claim:** Adam Goucher sketched a counter machine in 2013, as an informal blog post.
-- **Best play:** a position where White can only force mate by running the program. As far as we know nobody has built one, in 2D or 3D. On a flat board with finitely many pieces, it's tied to an open question: whether anyone can always tell if White can force a win.
-- **Finite board:** a board of fixed size has only so many positions, so it can't be Turing complete.
-
 ## Features
 
 - Python-style code editor with whole numbers, including negatives
@@ -56,13 +48,6 @@ White's moves are written by the compiler, not chosen by an engine. The claim is
 - Challenges to solve by writing your own programs
 - Save a short video of any run
 
-## What this site adds
-
-- A chess counter machine on a normal flat board
-- Every Black move is his only legal move, and the tests check this for every example
-- In the Machine view, the position decides every zero test
-- A compiler that turns Python-style code into chess positions
-
 ## Running locally
 
 ```
@@ -76,7 +61,7 @@ npm run dev
 
 Chess pieces by Cburnett (BSD license, see `public/pieces/LICENSE.md`). Wood sounds by Kenney (CC0). Board colors follow lichess.
 
-Counter machines are Marvin Minsky's (1961). Earlier work on infinite chess: [3D chess is Turing-complete](https://cp4space.hatsya.com/2013/04/05/3d-chess-is-turing-complete/) by Adam P. Goucher, [Transfinite game values in infinite chess](https://arxiv.org/abs/1302.4377) by C. D. A. Evans and Joel David Hamkins, and [Universality of Infinite Chess](https://arxiv.org/abs/2602.14277) by Matthew Bolan and Andreas Tsevas.
+The register machine is Marvin Minsky's (1961). Earlier work on infinite chess: [3D chess is Turing-complete](https://cp4space.hatsya.com/2013/04/05/3d-chess-is-turing-complete/) by Adam P. Goucher, [Transfinite game values in infinite chess](https://arxiv.org/abs/1302.4377) by C. D. A. Evans and Joel David Hamkins, and [Universality of Infinite Chess](https://arxiv.org/abs/2602.14277) by Matthew Bolan and Andreas Tsevas.
 
 ## License
 
