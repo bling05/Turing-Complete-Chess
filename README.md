@@ -48,6 +48,13 @@ White's moves are written by the compiler, not chosen by an engine. The claim is
 - Challenges to solve by writing your own programs
 - Save a short video of any run
 
+## What this site adds
+
+- A chess counter machine on a normal flat board
+- Every Black move is his only legal move, and the tests check this for every example
+- In the Machine view, the position decides every zero test
+- A compiler that turns Python-style code into chess positions
+
 ## Running locally
 
 ```
@@ -61,7 +68,7 @@ npm run dev
 
 Chess pieces by Cburnett (BSD license, see `public/pieces/LICENSE.md`). Wood sounds by Kenney (CC0). Board colors follow lichess.
 
-Earlier work on infinite chess: [3D chess is Turing-complete](https://cp4space.hatsya.com/2013/04/05/3d-chess-is-turing-complete/) by Adam P. Goucher, [Transfinite game values in infinite chess](https://arxiv.org/abs/1302.4377) by C. D. A. Evans and Joel David Hamkins, and [Universality of Infinite Chess](https://arxiv.org/abs/2602.14277) by Matthew Bolan and Andreas Tsevas.
+Counter machines are Marvin Minsky's (1961). Earlier work on infinite chess: [3D chess is Turing-complete](https://cp4space.hatsya.com/2013/04/05/3d-chess-is-turing-complete/) by Adam P. Goucher, [Transfinite game values in infinite chess](https://arxiv.org/abs/1302.4377) by C. D. A. Evans and Joel David Hamkins, and [Universality of Infinite Chess](https://arxiv.org/abs/2602.14277) by Matthew Bolan and Andreas Tsevas.
 
 ## License
 
