@@ -11,7 +11,7 @@ White's moves are scripted by the program, and every Black move is forced. When 
   <img src="docs/dragon-curve.png" alt="The dragon curve drawn by the Black king's path" width="35%">
 </p>
 
-Left: queen towers solving the six queens puzzle, with the current guess on the small board. Right: the dragon curve, drawn by the Black king's path.
+Left: queen towers solving the six queens puzzle, with the current guess on the small board. Right: the Heighway dragon fractal, drawn by the Black king's path.
 
 <p>
   <img src="docs/binary-search.png" alt="The Playground running binary search: the code, the array as queen towers, a bar chart of the range still in play, and the move log" width="100%">
