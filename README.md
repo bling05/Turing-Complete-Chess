@@ -4,7 +4,7 @@ Write a small program and watch a chess king run it on an infinite board, using 
 
 **Live site:** https://bling05.github.io/Turing-Complete-Chess/
 
-White's moves are scripted by the program, and every Black move is forced. When the program finishes, Black is checkmated.
+White's moves are scripted by the program, and every Black move is forced. Together they run a Minsky register machine. When the program finishes, Black is checkmated.
 
 <p>
   <img src="docs/six-queens.png" alt="The Machine view solving the six queens puzzle, with queen towers for each variable and a small board showing the queens" width="60%">
@@ -33,6 +33,14 @@ This site builds a counter machine out of chess:
 6. When the program halts, a queen drops onto the king's row and checkmates him from any distance. If the steps are on the board, that queen is the program counter.
 
 White's moves are written by the compiler, not chosen by an engine. The claim is that the run is a game of legal moves in which every Black move is forced, and in the Machine view every branch is decided by the position. The tests check this for every move of every example.
+
+
+### What is and isn't known
+
+- **Flat infinite board, White's moves scripted, Black's forced:** this site, checked by its tests but not peer reviewed.
+- **3D infinite board, same kind of claim:** Adam Goucher sketched a counter machine in 2013, as an informal blog post.
+- **Best play:** a position where White can only force mate by running the program. As far as we know nobody has built one, in 2D or 3D. On a flat board with finitely many pieces, it's tied to an open question: whether anyone can always tell if White can force a win.
+- **Finite board:** a board of fixed size has only so many positions, so it can't be Turing complete.
 
 ## Features
 
