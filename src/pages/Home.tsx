@@ -15,12 +15,10 @@ export default function Home() {
     <>
       <section className="hero">
         <h1>Turing Complete Chess</h1>
-        <p className="lead">Write a program, and watch a chess king compute it on an infinite board using only legal moves.</p>
+        <p className="lead">Write a program, and watch a chess king run it on an infinite board.</p>
         <Viewer program={queens.program} machine={queens.machine} view="machine" visual="queens" compact assemble autoplay loop initialSpeed={4096} />
         <p className="muted small">
-          The Black king is the computer, and every move he makes is his only legal move. Here, queens are solving the six queens puzzle. Each file a to f has a tower with one White queen in it, and her height is the rank being tried. The small
-          board shows those ranks as queens, with attacked squares in red. It ends on a2, b4, c6, d1, e3 and f5, where no two queens attack
-          each other.
+          Solving the six queens puzzle. Each tower is a file, and the queen's height is the rank being tried.
         </p>
         <div className="row">
           <a className="button" href="#/examples">
@@ -37,17 +35,16 @@ export default function Home() {
         <div className="how-grid">
           <ol>
             <li>You write a small program in Python-style code.</li>
-            <li>It turns into chess moves: White follows the program, and Black always has exactly one legal move.</li>
-            <li>In the Machine view, each variable is a White queen in a tower of pawns, and the board itself answers every "is it zero?" check.</li>
-            <li>In the Graph view, the Black king's square holds two variables, so his path draws a picture.</li>
-            <li>When the program finishes, Black is checkmated.</li>
+            <li>It turns into chess moves. White follows the program, and Black always has exactly one legal move.</li>
+            <li>In the Machine view, each variable is a White queen in a tower of pawns.</li>
+            <li>In the Graph view, the Black king's path draws a picture.</li>
+            <li>Checkmate means the program finished.</li>
           </ol>
           <Viewer program={dragon} compact autoplay loop autoFit initialSpeed={16384} />
         </div>
         <p className="muted small">
-          Above: the dragon curve, the shape you get by folding a strip of paper in half twelve times and unfolding it. The king draws it in about
-          377,000 legal moves. A smaller one is in the <a href="#/playground?example=dragon-curve">Playground</a>, where you can also watch it in the
-          Machine view.
+          The dragon curve, drawn in about 377,000 moves. Try a smaller one in the{" "}
+          <a href="#/playground?example=dragon-curve">Playground</a>.
         </p>
       </section>
     </>

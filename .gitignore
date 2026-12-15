@@ -4,14 +4,4 @@ coverage/
 *.log
 .DS_Store
 .vscode/
-
-CLAUDE.md
-CLAUDE.local.md
-AGENTS.md
-.claude/
-.agents/
-.cursor/
-.cursorrules
-.github/copilot-instructions.md
 *.tsbuildinfo
-HANDOFF.md

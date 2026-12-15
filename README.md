@@ -4,35 +4,34 @@ Write a small program and watch a chess king run it on an infinite board, using 
 
 **Live site:** https://bling05.github.io/Turing-Complete-Chess/
 
-White's moves are scripted by the program, and every Black move is forced. When the program finishes, Black is checkmated.
+White's moves are scripted by the program, and Black never has more than one legal move. Checkmate means the program finished.
 
 <p>
   <img src="docs/six-queens.gif" alt="The Machine view solving the six queens puzzle, with queen towers for each variable and a small board showing the queens" width="65%">
   <img src="docs/dragon-curve.gif" alt="The dragon curve drawn by the Black king's path" width="30%">
 </p>
 
-Left: queen towers solving the six queens puzzle, with the current guess on the small board. Right: the Heighway dragon fractal, drawn by the Black king's path.
+Left: queen towers solving the six queens puzzle. Right: the Heighway dragon, drawn by the Black king's path.
 
 <p>
   <img src="docs/bubble-sort.gif" alt="The Playground running bubble sort to checkmate: the code, the array as queen towers, and a bar chart sorting itself" width="100%">
 </p>
 
-Bubble sort in the Playground: each item of the array is a queen tower, and the chart sorts itself as the king plays.
+Bubble sort in the Playground.
 
 ## Turing Completeness
 
 A counter machine has a few registers that hold whole numbers, and three instructions: add 1, take away 1, and jump if a register is zero. Marvin Minsky proved in 1961 that this is enough to compute anything a Turing machine can, as long as the numbers can grow without limit.
 
-This site builds a Minsky register machine using the geometry of chess:
+This site builds one out of chess pieces:
 
 1. Your program compiles to counter-machine code, which you can see with "Raw instructions".
-2. Each register is a distance on the board. In the Machine view it's a queen's height in a tower of pawns. In the Graph view the Black king's column and row hold two registers.
-3. Each instruction is a short sequence of moves in which Black always has exactly one legal move.
-4. The board has no edges, so a number can grow as large as it needs to.
-5. In the Machine view, the position answers every zero test: whether the queen is at the bottom of her tower decides which way the king is forced to step.
-6. When the program halts, a queen drops onto the king's row and checkmates him from any distance. If the steps are on the board, that queen is the program counter.
+2. Each register is a distance on the board: a queen's height in the Machine view, or the Black king's column or row in the Graph view.
+3. Each instruction is a short sequence of moves. The board has no edges, so a number can grow as large as it needs to.
+4. In the Machine view, the queen's position decides which way the king steps, and that answers the zero test.
+5. When the program halts, a queen checkmates the king.
 
-White's moves are written by the compiler, not chosen by an engine. White could checkmate in one move from the start of every example, so this isn't best play. The claim is that the run is a game of legal moves in which every Black move is forced, and in the Machine view every branch is decided by the position. The tests check this for every move of every example.
+This isn't best play: White could checkmate in one move from the start of every example.
 
 ## Features
 
@@ -49,13 +48,15 @@ npm install
 npm run dev
 ```
 
-`npm test` runs the tests, which check that every Black move is the only legal move.
+`npm test` replays every example and checks the moves.
 
 ## Credits
 
 Chess pieces by Cburnett (BSD license, see `public/pieces/LICENSE.md`). Wood sounds by Kenney (CC0). Board colors follow lichess.
 
 The register machine is Marvin Minsky's (1961). Earlier work on infinite chess: [3D chess is Turing-complete](https://cp4space.hatsya.com/2013/04/05/3d-chess-is-turing-complete/) by Adam P. Goucher, [Transfinite game values in infinite chess](https://arxiv.org/abs/1302.4377) by C. D. A. Evans and Joel David Hamkins, and [Universality of Infinite Chess](https://arxiv.org/abs/2602.14277) by Matthew Bolan and Andreas Tsevas.
+
+Site built with Claude.
 
 ## License
 

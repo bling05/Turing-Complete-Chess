@@ -11,8 +11,6 @@ import type { VisualKind } from "../ui/Visual";
 
 export type Example = { id: string; title: string; summary: string; source: string; views: View[]; opens: View; explain: string[]; visual?: VisualKind; speed?: number };
 
-// Playback speed in moves per second, so a run takes about a minute at most.
-
 const both: View[] = ["graph", "machine"];
 
 export const examples: Example[] = [
@@ -26,9 +24,9 @@ export const examples: Example[] = [
     opens: "machine",
     visual: "queens",
     explain: [
-      "The queens puzzle on a 6 × 6 board: place six queens so that no two share a rank, file or diagonal.",
-      "Each variable is a file, a to f, and its value is the queen's rank. Placing each queen, the program checks it against the ones before, and backs up when nothing fits.",
-      "Each tower holds one queen. When it ends, the heights of a to f read 2, 4, 6, 1, 3, 5: queens on a2, b4, c6, d1, e3 and f5, which is a solution.",
+      "Place six queens on a 6 × 6 board so that no two share a rank, file or diagonal.",
+      "Each tower is a file, and the queen's height is her rank. The program checks each queen against the ones before, and backs up when nothing fits.",
+      "It ends on a2, b4, c6, d1, e3 and f5.",
     ],
   },
   {
@@ -39,9 +37,8 @@ export const examples: Example[] = [
     views: both,
     opens: "machine",
     explain: [
-      "Adds 5 and 3 the slow way: take 1 from a and give 1 to b, until a is 0.",
-      "In the Machine view, a and b are queens in towers. Watch a's queen go down and b's go up, one square at a time.",
-      "Each time round the loop, the zero test asks if a is 0 yet. The queen's line leaves the king only one square to step to, and that square picks the branch.",
+      "Takes 1 from a and gives 1 to b, until a is 0.",
+      "In the Machine view, a's queen goes down as b's goes up.",
       "In the Graph view, the king stands on (a, b), so the run draws a staircase from (5, 3) to (0, 8).",
     ],
   },
@@ -55,8 +52,7 @@ export const examples: Example[] = [
     opens: "machine",
     explain: [
       "Takes 3 away from n until less than 3 is left. If nothing is left, n was divisible by 3.",
-      "The answer is how the game ends: checkmate means yes, stalemate means no.",
-      "Try changing n to 20 to see the stalemate. For checkmate, the queen under the steps drops and attacks the king. For stalemate, the carriage closes so he can't move.",
+      "Try changing n to 20 to see the stalemate.",
     ],
   },
   {
@@ -71,7 +67,6 @@ export const examples: Example[] = [
     explain: [
       "Euclid's method from about 300 BC: keep taking the smaller number from the bigger one until they're equal.",
       "84 and 30 end at 6, the biggest number that divides both.",
-      "Even comparing a with b is a loop of single steps, since the machine can only add 1, take away 1 and check for 0.",
     ],
   },
   {
@@ -84,11 +79,8 @@ export const examples: Example[] = [
     opens: "machine",
     visual: "sort",
     explain: [
-      "Sorts 8 numbers by swapping neighbors that are in the wrong order. The picture shows the pair being compared in gold.",
+      "Sorts 8 numbers by swapping neighbors that are in the wrong order. The pair being compared is gold.",
       "After each pass the biggest number left has reached its place, shown in green.",
-      "Each item of the array is a queen in her own tower in the Machine view, and her height is the item's value.",
-      "Reading a[j] when j can change is a chain of zero tests: is j 0? If not, take 1 and ask again. Items further along cost a few more moves.",
-      "It ends with a = [1, 2, 3, 4, 5, 6, 7, 8].",
     ],
   },
   {
@@ -102,9 +94,7 @@ export const examples: Example[] = [
     visual: "pi",
     explain: [
       "Counts the squares inside a quarter circle of radius 20, row by row.",
-      "x is the width of the current row. Going up a row, x steps in until it's back inside the circle, so the king walks the circle's edge.",
-      "A quarter circle's area is π × 20 × 20 ÷ 4, so the count comes out near 100 × π.",
-      "It ends with inside = 316, close to 100 × π ≈ 314.",
+      "The area is π × 20 × 20 ÷ 4, or 100 × π ≈ 314. The count comes to 316.",
     ],
   },
   {
@@ -118,9 +108,7 @@ export const examples: Example[] = [
     visual: "path",
     explain: [
       "Fold a strip of paper in half nine times, unfold it, and open every crease to a right angle. The shape is the dragon curve.",
-      "Turn number n is left or right depending on n in binary: find its lowest 1, and look at the bit just above it.",
-      "The step number is kept as 9 bits, b0 to b8, that count up like an odometer. Working it out from a plain number would take 8 million moves instead of 47 thousand.",
-      "The king walks all 512 segments in one unbroken path, and never goes over the same stretch twice.",
+      "Whether each turn goes left or right comes from the step number in binary, kept as the bits b0 to b8.",
     ],
   },
 ];
