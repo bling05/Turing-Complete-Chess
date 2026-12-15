@@ -1,6 +1,6 @@
 import type { Board } from "../chess/board";
 import { currentRoom, readCard, SYMBOLS, type Card } from "../sim/programRun";
-import { pieceUrl } from "./pieces";
+import { pieceUrl, smallQueenUrl } from "./pieces";
 
 const RULES: { kind: Card["kind"]; name: string; rule: string }[] = [
   { kind: "add", name: "Add", rule: "Raise that tower's queen by the number." },
@@ -26,7 +26,7 @@ export default function Rulebook({ board, towers }: { board: Board; towers: numb
               <td className="symbol">
                 {SYMBOLS[kind].length === 0 && "gap"}
                 {[...SYMBOLS[kind]].reverse().map((piece, i) => (
-                  <img key={i} src={pieceUrl({ color: "w", kind: piece })} alt="" />
+                  <img key={i} src={piece.toLowerCase() === "q" ? smallQueenUrl : pieceUrl({ color: "w", kind: piece })} alt="" />
                 ))}
               </td>
               <td>{name}</td>

@@ -10,10 +10,17 @@ for (const color of ["w", "b"]) {
   }
 }
 
-export const piecesReady = Promise.all([...images.values()].map((image) => image.decode().catch(() => {})));
+// The normal white queen's crown is so thin that at small sizes its outline hides the white.
+const smallQueen = new Image();
+smallQueen.src = `${import.meta.env.BASE_URL}pieces/wQ-small.svg`;
+export const smallQueenUrl = smallQueen.src;
+const SMALL_BELOW = 36;
 
-export function pieceImage(piece: Piece): HTMLImageElement | undefined {
-  const image = images.get(piece.color + piece.kind.toUpperCase());
+export const piecesReady = Promise.all([...images.values(), smallQueen].map((image) => image.decode().catch(() => {})));
+
+export function pieceImage(piece: Piece, size: number): HTMLImageElement | undefined {
+  const name = piece.color + piece.kind.toUpperCase();
+  const image = name === "wQ" && size < SMALL_BELOW ? smallQueen : images.get(name);
   return image?.complete && image.naturalWidth ? image : undefined;
 }
 
